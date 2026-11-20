@@ -22,6 +22,7 @@
 #include <wx/sizer.h>
 #include <wx/odcombo.h>
 #include <wx/artprov.h>
+#include <wx/mimetype.h>
 #include <atomic>
 #include <algorithm>
 #include <memory>
@@ -59,6 +60,7 @@
 #include <wx/cmdline.h>
 extern char** environ;
 #endif
+
 
 
 static wxString QuoteArg(const wxString& value) {
@@ -994,9 +996,14 @@ private:
     wxBitmap GrayIcon(const wxString& name) const { return CreateFlatIcon(name, 17, m_colBtnGray, m_colTextWhite); }
 
     static bool QueryContextMenuInstalled() {
+#ifdef _WIN32
         wxRegKey key(wxRegKey::HKCU, "Software\\Classes\\SystemFileAssociations\\.zip\\shell\\Arkiv.Open");
         return key.Exists();
+#else
+        return false;
+#endif
     }
+
 
 
     void StyleGrayButton(FlatButton* b) {
@@ -1362,6 +1369,35 @@ private:
         m_rootPanel->SetSizer(rootSizer);
     }
 
+    void UpdateExtractButtonLabel() {
+        if (!m_btnStartExt) return;
+        const LangPack& L = m_langs[m_langIdx];
+        int selCount = 0;
+        if (m_archivePreview) {
+            long item = -1;
+            while ((item = m_archivePreview->GetNextItem(item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED)) != -1) {
+                if (m_archivePreview->GetItemData(item) != -1) ++selCount;
+            }
+        }
+        if (selCount > 0) {
+            wxString lbl = wxString::FromUTF8("\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD8\xAF\xD8\xAF");
+            switch (m_langIdx) {
+            case 1: lbl = "Extract Selected"; break;
+            case 2: lbl = "Extraire la s\xC3\xA9lection"; break;
+            case 3: lbl = "Extraer seleccionados"; break;
+            case 4: lbl = "Auswahl entpacken"; break;
+            case 5: lbl = wxString::FromUTF8("Se\xC3\xA7ilenleri \xC3\x87\xC4\xB1kar"); break;
+            case 6: lbl = wxString::FromUTF8("\xD0\x98\xD0\xB7\xD0\xB2\xD0\xBB\xD0\xB5\xD1\x87\xD1\x8C \xD0\xB2\xD1\x8B\xD0\xB1\xD1\x80\xD0\xB0\xD0\xBD\xD0\xBD\xD0\xBE\xD0\xB5"); break;
+            case 7: lbl = wxString::FromUTF8("\xE6\x8F\x90\xE5\x8F\x96\xE6\x89\x80\xE9\x80\x89"); break;
+            default: break;
+            }
+            m_btnStartExt->SetLabel(wxString::Format("%s (%d)", lbl, selCount));
+        }
+        else {
+            m_btnStartExt->SetLabel(L.btnStartExt);
+        }
+        m_btnStartExt->Refresh();
+    }
 
 
 
@@ -2081,28 +2117,30 @@ private:
 
 
     static bool ReadArchiveListing(const wxString& archive, const wxString& pass, const wxString& appDir,
-                                   bool arabic, std::vector<ArchiveEntry>& entries, wxString& error) {
+        bool arabic, std::vector<ArchiveEntry>& entries, wxString& error) {
         auto T = [arabic](const char* ar, const char* en) { return wxString::FromUTF8(arabic ? ar : en); };
+#ifdef _WIN32
         if (!wxFileExists(appDir + "\\Assets\\7z.exe")) {
-            error = T("تعذر العثور على محرك 7-Zip داخل مجلد Assets.", "The 7-Zip engine was not found in the Assets folder.");
+            error = T("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD8\xA7\xD9\x84\xD8\xB9\xD8\xAB\xD9\x88\xD8\xB1 \xD8\xB9\xD9\x84\xD9\x89 \xD9\x85\xD8\xAD\xD8\xB1\xD9\x83 7-Zip \xD8\xAF\xD8\xA7\xD8\xAE\xD9\x84 \xD9\x85\xD8\xAC\xD9\x84\xD8\xAF Assets.", "The 7-Zip engine was not found in the Assets folder.");
             return false;
         }
+#endif
 
         wxString args = "l -slt " + QuoteArg(archive);
         if (!pass.IsEmpty()) args += " " + QuoteArg("-p" + pass);
         const SevenZipResult r = RunSevenZipCapture(appDir, args, nullptr, 64u * 1024u * 1024u);
-        if (r.launchError != ERROR_SUCCESS) {
-            error = wxString::Format(T("تعذر تشغيل محرك الأرشيف (Windows error %lu).", "Could not start the archive engine (Windows error %lu)."),
-                                     static_cast<unsigned long>(r.launchError));
+        if (r.launchError != 0) {
+            error = wxString::Format(T("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD8\xAA\xD8\xB4\xD8\xBA\xD9\x8A\xD9\x84 \xD9\x85\xD8\xAD\xD8\xB1\xD9\x83 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 (Error %lu).", "Could not start the archive engine (Error %lu)."),
+                static_cast<unsigned long>(r.launchError));
             return false;
         }
 
         const wxString text = Utf8OrRaw(r.output);
         if (r.exitCode >= 2) {
             if (LooksLikePasswordError(text))
-                error = T("تعذر قراءة الأرشيف. تحقق من كلمة المرور أو سلامة الملف.", "Could not read the archive. Check the password or the file integrity.");
+                error = T("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD9\x82\xD8\xB1\xD8\xA7\xD8\xA1\xD8\xA9 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81. \xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1 \xD8\xA3\xD9\x88 \xD8\xB3\xD9\x84\xD8\xA7\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81.", "Could not read the archive. Check the password or the file integrity.");
             else
-                error = wxString::Format(T("تعذر قراءة محتويات الأرشيف (رمز المحرك %lu).", "Could not read the archive contents (engine code %lu)."),
+                error = wxString::Format(T("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD9\x82\xD8\xB1\xD8\xA7\xD8\xA1\xD8\xA9 \xD9\x85\xD8\xAD\xD8\xAA\xD9\x88\xD9\x8A\xD8\xA7\xD8\xAA \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 (\xD8\xB1\xD9\x85\xD8\xB2 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD8\xB1\xD9\x83 %lu).", "Could not read the archive contents (engine code %lu)."),
                     static_cast<unsigned long>(r.exitCode));
             return false;
         }
@@ -2139,7 +2177,7 @@ private:
                 entries.push_back(entry);
             }
             currentPath.clear(); currentSize.clear(); currentFolder = false; havePath = false;
-        };
+            };
         for (wxString line : lines) {
             line.Trim(true).Trim(false);
             if (line.StartsWith("----------")) { commit(); inEntries = true; continue; }
@@ -2153,12 +2191,13 @@ private:
         commit();
 
         if (entries.empty()) {
-            error = T("لم يتم العثور على ملفات داخل الأرشيف، أو أن تنسيق القائمة غير مدعوم.",
+            error = T("\xD9\x84\xD9\x85 \xD9\x8A\xD8\xAA\xD9\x85 \xD8\xA7\xD9\x84\xD8\xB9\xD8\xAB\xD9\x88\xD8\xB1 \xD8\xB9\xD9\x84\xD9\x89 \xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA \xD8\xAF\xD8\xA7\xD8\xAE\xD9\x84 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81\xD8\x8C \xD8\xA3\xD9\x88 \xD8\xA3\xD9\x86 \xD8\xAA\xD9\x86\xD8\xB3\xD9\x8A\xD9\x82 \xD8\xA7\xD9\x84\xD9\x82\xD8\xA7\xD8\xA6\xD9\x85\xD8\xA9 \xD8\xBA\xD9\x8A\xD8\xB1 \xD9\x85\xD8\xAF\xD8\xB9\xD9\x88\xD9\x85.",
                 "No files were found in the archive, or the listing format is not supported.");
             return false;
         }
         return true;
     }
+
 
     void ClearSidePreview() {
         if (m_previewThumb) { m_previewThumb->SetBitmap(wxNullBitmap); m_previewThumb->Hide(); }
@@ -2313,36 +2352,6 @@ private:
         }
     }
 
-    void UpdateExtractButtonLabel() {
-        if (!m_btnStartExt) return;
-        const LangPack& L = m_langs[m_langIdx];
-        int selCount = 0;
-        if (m_archivePreview) {
-            long item = -1;
-            while ((item = m_archivePreview->GetNextItem(item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED)) != -1) {
-                if (m_archivePreview->GetItemData(item) != -1) ++selCount;
-            }
-        }
-        if (selCount > 0) {
-            wxString lbl = wxString::FromUTF8("\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD8\xAF\xD8\xAF");
-            switch (m_langIdx) {
-            case 1: lbl = "Extract Selected"; break;
-            case 2: lbl = "Extraire la s\xC3\xA9lection"; break;
-            case 3: lbl = "Extraer seleccionados"; break;
-            case 4: lbl = "Auswahl entpacken"; break;
-            case 5: lbl = wxString::FromUTF8("Se\xC3\xA7ilenleri \xC3\x87\xC4\xB1kar"); break;
-            case 6: lbl = wxString::FromUTF8("\xD0\x98\xD0\xB7\xD0\xB2\xD0\xBB\xD0\xB5\xD1\x87\xD1\x8C \xD0\xB2\xD1\x8B\xD0\xB1\xD1\x80\xD0\xB0\xD0\xBD\xD0\xBD\xD0\xBE\xD0\xB5"); break;
-            case 7: lbl = wxString::FromUTF8("\xE6\x8F\x90\xE5\x8F\x96\xE6\x89\x80\xE9\x80\x89"); break;
-            default: break;
-            }
-            m_btnStartExt->SetLabel(wxString::Format("%s (%d)", lbl, selCount));
-        }
-        else {
-            m_btnStartExt->SetLabel(L.btnStartExt);
-        }
-        m_btnStartExt->Refresh();
-    }
-
     void OnPreviewItemSelected(wxListEvent& event) {
         UpdateExtractButtonLabel();
         if (!m_archivePreview) return;
@@ -2371,7 +2380,7 @@ private:
         const bool isTxt = !entry.directory && isTextPreviewExt(ext);
 
         if (isImg || isTxt) {
-            if (m_previewFileInfo) m_previewFileInfo->SetLabel(Tr("جاري تحميل المعاينة...", "Loading preview..."));
+            if (m_previewFileInfo) m_previewFileInfo->SetLabel(Tr("\xD8\xAC\xD8\xA7\xD8\xB1\xD9\x8A \xD8\xAA\xD8\xAD\xD9\x85\xD9\x8A\xD9\x84 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB9\xD8\xA7\xD9\x8A\xD9\x86\xD8\xA9...", "Loading preview..."));
             if (m_previewThumb) m_previewThumb->Hide();
             if (m_previewTextCtrl) m_previewTextCtrl->Hide();
             if (m_previewSideCard) m_previewSideCard->Layout();
@@ -2383,7 +2392,7 @@ private:
             const wxString fileName = entry.name;
             const wxString appDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
             if (m_previewTempDir.IsEmpty()) {
-                m_previewTempDir = wxFileName::GetTempDir() + "\\ArkivPreview_" + wxString::Format("%lu", GetCurrentProcessId());
+                m_previewTempDir = wxFileName::GetTempDir() + wxFILE_SEP_PATH + "ArkivPreview_" + wxString::Format("%lu", wxGetProcessId());
             }
             const wxString tempDir = m_previewTempDir;
             std::shared_ptr<std::atomic_bool> alive = m_alive;
@@ -2393,7 +2402,7 @@ private:
                 wxString args = "e " + QuoteArg(archive) + " " + QuoteArg("-o" + tempDir) + " " + QuoteArg(innerPath) + " -y";
                 if (!pass.IsEmpty()) args += " " + QuoteArg("-p" + pass);
                 SevenZipResult r = RunSevenZipCapture(appDir, args, nullptr, 4096);
-                const wxString extractedFile = tempDir + "\\" + fileName;
+                const wxString extractedFile = tempDir + wxFILE_SEP_PATH + fileName;
 
                 wxImage loadedImg;
                 wxString loadedText;
@@ -2407,7 +2416,7 @@ private:
                         if (f.IsOpened()) {
                             const size_t maxBytes = std::min<size_t>(static_cast<size_t>(f.Length()), 16384);
                             std::string buf(maxBytes, '\0');
-                            if (maxBytes > 0) f.Read(&buf, maxBytes);
+                            if (maxBytes > 0) f.Read(&buf[0], maxBytes);
                             f.Close();
                             loadedText = wxString::FromUTF8(buf.c_str(), buf.size());
                             if (loadedText.IsEmpty() && !buf.empty()) {
@@ -2460,7 +2469,7 @@ private:
         if (m_previewTextCtrl) m_previewTextCtrl->Hide();
         if (m_previewFileInfo) {
             if (entry.directory) {
-                m_previewFileInfo->SetLabel(entry.name + "\n" + Tr("مجلد", "Folder"));
+                m_previewFileInfo->SetLabel(entry.name + "\n" + Tr("\xD9\x85\xD8\xAC\xD9\x84\xD8\xAF", "Folder"));
             }
             else {
                 m_previewFileInfo->SetLabel(entry.name + "\nSize: " + FormatWithCommas(entry.bytes) + " bytes");
@@ -2468,6 +2477,7 @@ private:
         }
         if (m_previewSideCard) m_previewSideCard->Layout();
     }
+
 
 
 
@@ -2762,15 +2772,20 @@ private:
         SetTaskbarProgress(0, false);
         m_rootPanel->Layout();
 
-        const bool launched = r.launchError == ERROR_SUCCESS;
+        const bool launched = r.launchError == 0;
         if (launched && r.exitCode == 0) {
             m_lblStatus->SetLabel(m_langs[m_langIdx].statusReady);
             m_rootPanel->Layout();
-            wxMessageBox(op == Op::Test ? Tr("الأرشيف سليم ولا توجد أخطاء.", "The archive is healthy. No errors were found.")
-                : Tr("تمت العملية بنجاح!", "Operation completed successfully!"),
+            wxMessageBox(op == Op::Test ? Tr("\xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xB3\xD9\x84\xD9\x8A\xD9\x85 \xD9\x88\xD9\x84\xD8\xA7 \xD8\xAA\xD9\x88\xD8\xAC\xD8\xAF \xD8\xA3\xD8\xAE\xD8\xB7\xD8\xA7\xD8\xA1.", "The archive is healthy. No errors were found.")
+                : Tr("\xD8\xAA\xD9\x85\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD8\xA8\xD9\x86\xD8\xAC\xD8\xA7\xD8\xAD!", "Operation completed successfully!"),
                 "Arkiv", wxICON_INFORMATION, this);
-            if (op == Op::Extract && m_chkOpenAfterExt->GetValue() && !openDir.IsEmpty() && wxDirExists(openDir))
+            if (op == Op::Extract && m_chkOpenAfterExt->GetValue() && !openDir.IsEmpty() && wxDirExists(openDir)) {
+#ifdef _WIN32
                 ShellExecuteW(nullptr, L"open", openDir.wc_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#else
+                wxLaunchDefaultBrowser(wxFileName::FileNameToURL(openDir));
+#endif
+            }
             return;
         }
 
@@ -2801,25 +2816,26 @@ private:
         }
 
         wxString detail;
-        if (!launched) detail = wxString::Format("Windows error: %lu", (unsigned long)r.launchError);
+        if (!launched) detail = wxString::Format("System error: %lu", (unsigned long)r.launchError);
         else detail = wxString::Format("7-Zip exit code: %lu\n\n", (unsigned long)r.exitCode) + CleanOutputTail(r.output);
 
         if (launched && r.exitCode == 1) {
-            m_lblStatus->SetLabel(Tr("اكتملت العملية مع تحذيرات", "Completed with warnings"));
+            m_lblStatus->SetLabel(Tr("\xD8\xA7\xD9\x83\xD8\xAA\xD9\x85\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD9\x85\xD8\xB9 \xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1\xD8\xA7\xD8\xAA", "Completed with warnings"));
             m_rootPanel->Layout();
-            wxMessageBox(Tr("اكتملت العملية مع تحذيرات. قد لا تكون بعض الملفات قد عولجت.\n",
+            wxMessageBox(Tr("\xD8\xA7\xD9\x83\xD8\xAA\xD9\x85\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD9\x85\xD8\xB9 \xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1\xD8\xA7\xD8\xAA. \xD9\x82\xD8\xAF \xD9\x84\xD8\xA7 \xD8\xAA\xD9\x83\xD9\x88\xD9\x86 \xD8\xA8\xD8\xB9\xD8\xB6 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA \xD9\x82\xD8\xAF \xD8\xB9\xD9\x88\xD9\x84\xD8\xAC\xD8\xAA.\n",
                 "Completed with warnings. Some files may not have been processed.\n") + detail,
                 "Arkiv", wxICON_WARNING, this);
             return;
         }
 
-        m_lblStatus->SetLabel(Tr("فشلت العملية", "Operation failed"));
+        m_lblStatus->SetLabel(Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9", "Operation failed"));
         m_rootPanel->Layout();
         const wxString hint = isPasswordIssue
-            ? Tr("كلمة المرور غير صحيحة أو الأرشيف محمي بكلمة مرور.\n", "The password is wrong, or the archive is password protected.\n")
-            : Tr("فشلت العملية. تحقق من الملف أو المسار أو كلمة المرور.\n", "Operation failed. Check the archive, path or password.\n");
+            ? Tr("\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1 \xD8\xBA\xD9\x8A\xD8\xB1 \xD8\xB5\xD8\xAD\xD9\x8A\xD8\xAD\xD8\xA9 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD9\x85\xD8\xAD\xD9\x85\xD9\x8A \xD8\xA8\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "The password is wrong, or the archive is password protected.\n")
+            : Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9. \xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB1 \xD8\xA3\xD9\x88 \xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "Operation failed. Check the archive, path or password.\n");
         wxMessageBox(hint + detail, "Arkiv", wxICON_ERROR, this);
     }
+
 
 
 
