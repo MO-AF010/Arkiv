@@ -13,9 +13,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     add_compile_options(/utf-8 /W4 /permissive- /MP)
 
-    # Light build: static CRT (no VC++ redistributable needed) when the vcpkg triplet is a
-    # "-static" one (the presets use x64-windows-static / x86-windows-static), plus
-    # size-oriented optimisation, link-time code generation, and enterprise security hardening.
     if(VCPKG_TARGET_TRIPLET MATCHES "-static$")
         set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif()
@@ -23,15 +20,20 @@ if(MSVC)
     add_link_options("$<$<CONFIG:Release>:/LTCG;/OPT:REF;/OPT:ICF;/DYNAMICBASE;/NXCOMPAT;/HIGHENTROPYVA;/guard:cf>")
     add_link_options("$<$<CONFIG:Debug>:/FORCE:MULTIPLE>")
 else()
-    # Enterprise security hardening for macOS (Clang) & Linux (GCC)
     add_compile_options("$<$<CONFIG:Release>:-O2;-fstack-protector-strong;-D_FORTIFY_SOURCE=2>")
     if(UNIX AND NOT APPLE)
         add_link_options("$<$<CONFIG:Release>:-Wl,-z,relro,-z,now>")
     endif()
 endif()
 
-
-find_package(wxWidgets CONFIG REQUIRED COMPONENTS core base)
+if(WIN32)
+    find_package(wxWidgets CONFIG REQUIRED COMPONENTS core base)
+    set(ARKIV_WX_LIBS wx::core wx::base)
+else()
+    find_package(wxWidgets REQUIRED COMPONENTS core base)
+    include(${wxWidgets_USE_FILE})
+    set(ARKIV_WX_LIBS ${wxWidgets_LIBRARIES})
+endif()
 
 set(ARKIV_SOURCES
     Arkiv.cpp
@@ -43,8 +45,7 @@ if(WIN32)
     list(APPEND ARKIV_SOURCES Arkiv.rc)
     add_executable(Arkiv WIN32 ${ARKIV_SOURCES})
     target_link_libraries(Arkiv PRIVATE
-        wx::core
-        wx::base
+        ${ARKIV_WX_LIBS}
         shell32
         shlwapi
         advapi32
@@ -62,11 +63,11 @@ elseif(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE "arkiv.icns"
     )
-    target_link_libraries(Arkiv PRIVATE wx::core wx::base)
+    target_link_libraries(Arkiv PRIVATE ${ARKIV_WX_LIBS})
 else()
     # Linux / Unix
     add_executable(Arkiv ${ARKIV_SOURCES})
-    target_link_libraries(Arkiv PRIVATE wx::core wx::base)
+    target_link_libraries(Arkiv PRIVATE ${ARKIV_WX_LIBS})
 endif()
 
 # Windows 11 context-menu handler (sparse package). Built on Windows only.
