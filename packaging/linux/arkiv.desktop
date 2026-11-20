@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Arkiv
+GenericName=Archive Manager
+Comment=Fast, modern archive manager for 7Z, ZIP, RAR, TAR, ISO and more
+Exec=Arkiv %f
+Icon=arkiv
+Terminal=false
+Categories=Utility;Archiving;Compression;GTK;
+MimeType=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/gzip;application/x-bzip2;application/x-xz;application/x-iso9660-image;
+StartupNotify=true

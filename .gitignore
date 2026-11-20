@@ -1,0 +1,16 @@
+﻿out/
+build/
+build-linux/
+build-macos/
+dist/
+vcpkg_installed/
+.vs/
+installer/*.exe
+installer/*.zip
+installer/*.deb
+installer/*.dmg
+installer/*.tar.gz
+Arkiv.ShellExtension/package/
+*.user
+*.pdb
+*.obj
