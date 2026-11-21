@@ -46,12 +46,14 @@
 #include <shellapi.h>
 #include <commctrl.h>
 #include <uxtheme.h>
+#include <winhttp.h>
 #ifdef _MSC_VER
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "uxtheme.lib")
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "winhttp.lib")
 #endif
 #else
 #include <spawn.h>
@@ -60,6 +62,7 @@
 #include <wx/cmdline.h>
 extern char** environ;
 #endif
+
 
 
 
@@ -624,6 +627,7 @@ public:
     FlatButton(wxWindow* parent, wxWindowID id, const wxString& label, const wxBitmap& icon,
         const wxColour& bg, const wxColour& textCol, const wxSize& size)
         : wxPanel(parent, id, wxDefaultPosition, size, wxBORDER_NONE), m_bg(bg), m_textCol(textCol), m_label(label), m_icon(icon) {
+        SetLayoutDirection(wxLayout_LeftToRight);
         SetBackgroundColour(bg);
         SetMinSize(size);
         SetBackgroundStyle(wxBG_STYLE_PAINT);
@@ -634,6 +638,7 @@ public:
         Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent& e) { OnMouseLeave(e); });
         Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent& e) { OnMouseEnter(e); });
     }
+
 
     void SetLabel(const wxString& label) { m_label = label; Refresh(); }
     void SetBitmap(const wxBitmap& bmp) { m_icon = bmp; Refresh(); }
@@ -860,11 +865,18 @@ private:
     wxStaticText* m_previewFileInfo = nullptr;
     wxStaticText* m_lblFilesCount = nullptr;
     wxStaticText* m_lblDeveloper = nullptr;
+    wxPanel* m_aboutCard = nullptr;
+    wxStaticText* m_lblAboutTitle = nullptr;
+    wxStaticText* m_lblAboutDesc = nullptr;
+    wxStaticText* m_lblVersion = nullptr;
+    FlatButton* m_btnCheckUpdate = nullptr;
+    FlatButton* m_btnAbout = nullptr;
     std::vector<ArchiveEntry> m_allEntries;
     std::vector<size_t> m_visibleEntryIndices;
     wxString m_previewTempDir;
     wxString m_currentArcFolder;
     std::map<wxString, int> m_extIconCache;
+
 
 
 
@@ -1139,10 +1151,6 @@ private:
             langFile.Write(wxString::Format("%d", m_langIdx));
             langFile.Close();
         }
-
-#ifdef _WIN32
-        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-#endif
     }
 
 
@@ -1513,10 +1521,41 @@ private:
         m_previewImages = new wxImageList(22, 22, true, 12);
         m_archivePreview->AssignImageList(m_previewImages, wxIMAGE_LIST_SMALL);
 
-        // Side Preview Card (Images + Text/Code + File Info)
-        m_previewSideCard = new wxPanel(page, wxID_ANY, wxDefaultPosition, wxSize(260, -1), wxBORDER_NONE);
-        m_previewSideCard->SetMinSize(wxSize(240, 120));
+        // Side Preview Card (Rounded + Rich File Info + Images + Text/Code)
+        m_previewSideCard = new wxPanel(page, wxID_ANY, wxDefaultPosition, wxSize(265, -1), wxBORDER_NONE);
+        m_previewSideCard->SetMinSize(wxSize(245, 130));
         m_previewSideCard->SetBackgroundColour(m_colInputDark);
+        m_previewSideCard->SetBackgroundStyle(wxBG_STYLE_PAINT);
+
+        m_previewSideCard->Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+            wxAutoBufferedPaintDC dc(m_previewSideCard);
+            wxSize sz = m_previewSideCard->GetClientSize();
+            dc.SetBrush(wxBrush(m_colBgDark));
+            dc.SetPen(*wxTRANSPARENT_PEN);
+            dc.DrawRectangle(0, 0, sz.x, sz.y);
+
+            wxGraphicsContext* gc = wxGraphicsContext::Create(dc);
+            if (gc) {
+                gc->SetBrush(wxBrush(m_colInputDark));
+                wxColour borderCol = m_isDarkTheme ? wxColour(58, 66, 80) : wxColour(208, 215, 226);
+                gc->SetPen(wxPen(borderCol, 1));
+                gc->DrawRoundedRectangle(0.5, 0.5, sz.x - 1.0, sz.y - 1.0, 10.0);
+                delete gc;
+            }
+            });
+
+#ifdef _WIN32
+        m_previewSideCard->Bind(wxEVT_SIZE, [this](wxSizeEvent& e) {
+            wxSize sz = m_previewSideCard->GetSize();
+            if (sz.x > 0 && sz.y > 0) {
+                HRGN rgn = CreateRoundRectRgn(0, 0, sz.x + 1, sz.y + 1, 18, 18);
+                SetWindowRgn((HWND)m_previewSideCard->GetHWND(), rgn, TRUE);
+            }
+            m_previewSideCard->Refresh();
+            e.Skip();
+            });
+#endif
+
         wxBoxSizer* sideSizer = new wxBoxSizer(wxVERTICAL);
 
         m_previewThumb = new wxStaticBitmap(m_previewSideCard, wxID_ANY, wxNullBitmap);
@@ -1534,12 +1573,13 @@ private:
         m_previewFileInfo->SetForegroundColour(m_colTextWhite);
         wxFont infoFont = m_previewFileInfo->GetFont();
         infoFont.SetPointSize(9);
+        infoFont.SetWeight(wxFONTWEIGHT_BOLD);
         m_previewFileInfo->SetFont(infoFont);
 
         sideSizer->AddStretchSpacer(1);
-        sideSizer->Add(m_previewThumb, 0, wxALIGN_CENTER | wxALL, 8);
-        sideSizer->Add(m_previewTextCtrl, 1, wxEXPAND | wxALL, 8);
-        sideSizer->Add(m_previewFileInfo, 0, wxEXPAND | wxALL, 10);
+        sideSizer->Add(m_previewThumb, 0, wxALIGN_CENTER | wxALL, 10);
+        sideSizer->Add(m_previewTextCtrl, 1, wxEXPAND | wxALL, 10);
+        sideSizer->Add(m_previewFileInfo, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 12);
         sideSizer->AddStretchSpacer(1);
         m_previewSideCard->SetSizer(sideSizer);
 
@@ -1558,11 +1598,6 @@ private:
         page->SetSizer(vbox);
         return page;
     }
-
-
-
-
-
 
 
     // --- Compress Page ---
@@ -1670,7 +1705,363 @@ private:
         return page;
     }
 
+    void OnCheckForUpdates() {
+        const LangPack& L = m_langs[m_langIdx];
+        const wxString currentVer = "1.2.0";
+        wxDialog dlg(this, wxID_ANY, Tr("\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB Arkiv", "Update Arkiv"),
+            wxDefaultPosition, wxSize(430, 220), wxDEFAULT_DIALOG_STYLE);
+        dlg.SetLayoutDirection(wxLayout_LeftToRight);
+        dlg.SetBackgroundColour(m_colBgDark);
 
+#ifdef _WIN32
+        if (HWND hwnd = (HWND)dlg.GetHWND()) {
+            BOOL useDark = m_isDarkTheme ? TRUE : FALSE;
+            DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
+            COLORREF capCol = RGB(m_colBgDark.Red(), m_colBgDark.Green(), m_colBgDark.Blue());
+            DwmSetWindowAttribute(hwnd, 35, &capCol, sizeof(capCol));
+        }
+#endif
+
+        wxPanel* panel = new wxPanel(&dlg);
+        panel->SetBackgroundColour(m_colBgDark);
+        if (L.isRTL) panel->SetLayoutDirection(wxLayout_RightToLeft);
+
+        wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
+
+        wxStaticText* lblMsg = new wxStaticText(panel, wxID_ANY,
+            Tr("\xD8\xAC\xD8\xA7\xD8\xB1\xD9\x8A \xD8\xA7\xD9\x84\xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD9\x88\xD8\xAC\xD9\x88\xD8\xAF \xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB\xD8\xA7\xD8\xAA...", "Checking for updates..."),
+            wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
+        lblMsg->SetForegroundColour(m_colTextWhite);
+        wxFont f = lblMsg->GetFont(); f.SetPointSize(10); f.SetWeight(wxFONTWEIGHT_BOLD);
+        lblMsg->SetFont(f);
+
+        wxGauge* gauge = new wxGauge(panel, wxID_ANY, 100, wxDefaultPosition, wxSize(340, 14), wxGA_HORIZONTAL | wxGA_SMOOTH);
+        gauge->Pulse();
+
+        wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL);
+        FlatButton* btnInstall = CreateStyledButton(panel, wxID_OK,
+            Tr("\xD8\xAA\xD8\xAB\xD8\xA8\xD9\x8A\xD8\xAA \xD8\xA7\xD9\x84\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB \xD8\xA7\xD9\x84\xD8\xA2\xD9\x86", "Install Update Now"),
+            m_colBtnBlue, wxSize(155, 34));
+        btnInstall->Hide();
+
+        FlatButton* btnClose = CreateStyledButton(panel, wxID_CANCEL,
+            Tr("\xD8\xA5\xD8\xBA\xD9\x84\xD8\xA7\xD9\x82", "Close"),
+            m_colBtnGray, wxSize(110, 34));
+
+        btnRow->Add(btnInstall, 0, wxRIGHT, 10);
+        btnRow->Add(btnClose, 0);
+
+        sizer->AddStretchSpacer(1);
+        sizer->Add(lblMsg, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 16);
+        sizer->Add(gauge, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
+        sizer->Add(btnRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        sizer->AddStretchSpacer(1);
+        panel->SetSizer(sizer);
+
+        wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
+        dlgSizer->Add(panel, 1, wxEXPAND);
+        dlg.SetSizer(dlgSizer);
+        dlg.CentreOnParent();
+
+        auto aliveDlg = std::make_shared<std::atomic_bool>(true);
+        wxString downloadUrl;
+
+        btnClose->Bind(wxEVT_BUTTON, [aliveDlg, &dlg](wxCommandEvent&) {
+            aliveDlg->store(false);
+            dlg.EndModal(wxID_CANCEL);
+            });
+        dlg.Bind(wxEVT_CLOSE_WINDOW, [aliveDlg, &dlg](wxCloseEvent&) {
+            aliveDlg->store(false);
+            dlg.EndModal(wxID_CANCEL);
+            });
+
+#ifdef _WIN32
+        btnInstall->Bind(wxEVT_BUTTON, [this, aliveDlg, &downloadUrl, btnInstall, lblMsg, gauge, panel, &dlg](wxCommandEvent&) {
+            if (downloadUrl.IsEmpty()) return;
+            btnInstall->Hide();
+            lblMsg->SetLabel(Tr("\xD8\xAC\xD8\xA7\xD8\xB1\xD9\x8A \xD8\xAA\xD8\xAD\xD9\x85\xD9\x8A\xD9\x84 \xD8\xA7\xD9\x84\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB...", "Downloading update..."));
+            gauge->SetValue(0);
+            panel->Layout();
+
+            const wxString urlCopy = downloadUrl;
+            std::thread([this, aliveDlg, urlCopy, gauge, lblMsg, panel, &dlg]() {
+                URL_COMPONENTSW uc{};
+                uc.dwStructSize = sizeof(uc);
+                std::vector<wchar_t> host(256, L'\0');
+                std::vector<wchar_t> path(2048, L'\0');
+                uc.lpszHostName = host.data();
+                uc.dwHostNameLength = (DWORD)host.size();
+                uc.lpszUrlPath = path.data();
+                uc.dwUrlPathLength = (DWORD)path.size();
+
+                bool ok = false;
+                wxString setupPath = wxFileName::GetTempDir() + "\\ArkivSetup-Update.exe";
+
+                if (WinHttpCrackUrl(urlCopy.wc_str(), 0, 0, &uc)) {
+                    HINTERNET hSession = WinHttpOpen(L"Arkiv-Updater/1.2", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+                    if (hSession) {
+                        DWORD secProto = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | 0x00002000;
+                        WinHttpSetOption(hSession, WINHTTP_OPTION_SECURE_PROTOCOLS, &secProto, sizeof(secProto));
+
+                        HINTERNET hConnect = WinHttpConnect(hSession, host.data(), uc.nPort, 0);
+                        if (hConnect) {
+                            DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+                            HINTERNET hReq = WinHttpOpenRequest(hConnect, L"GET", path.data(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+                            if (hReq) {
+                                DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+                                WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir));
+                                WinHttpAddRequestHeaders(hReq, L"User-Agent: Arkiv-Updater/1.2\r\n", (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+                                if (WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) &&
+                                    WinHttpReceiveResponse(hReq, nullptr)) {
+                                    DWORD totalSize = 0, len = sizeof(totalSize);
+                                    WinHttpQueryHeaders(hReq, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &totalSize, &len, nullptr);
+
+                                    wxFile out(setupPath, wxFile::write);
+                                    if (out.IsOpened()) {
+                                        DWORD downloaded = 0, avail = 0;
+                                        std::vector<char> buf(65536);
+                                        while (aliveDlg->load() && WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                                            DWORD toRead = std::min<DWORD>(avail, (DWORD)buf.size());
+                                            DWORD readBytes = 0;
+                                            if (WinHttpReadData(hReq, buf.data(), toRead, &readBytes) && readBytes > 0) {
+                                                out.Write(buf.data(), readBytes);
+                                                downloaded += readBytes;
+                                                if (totalSize > 0) {
+                                                    int pct = (int)((downloaded * 100ULL) / totalSize);
+                                                    wxTheApp->CallAfter([aliveDlg, gauge, pct]() {
+                                                        if (aliveDlg->load()) gauge->SetValue(std::min(100, pct));
+                                                        });
+                                                }
+                                            }
+                                        }
+                                        out.Close();
+                                        ok = aliveDlg->load() && downloaded > 100000;
+                                    }
+                                }
+                                WinHttpCloseHandle(hReq);
+                            }
+                            WinHttpCloseHandle(hConnect);
+                        }
+                        WinHttpCloseHandle(hSession);
+                    }
+                }
+
+                wxTheApp->CallAfter([this, aliveDlg, ok, setupPath, gauge, lblMsg, panel, &dlg]() {
+                    if (!aliveDlg->load()) return;
+                    if (ok && wxFileExists(setupPath)) {
+                        ShellExecuteW(nullptr, L"open", setupPath.wc_str(), L"/SILENT", nullptr, SW_SHOWNORMAL);
+                        dlg.EndModal(wxID_OK);
+                        Close(true);
+                    }
+                    else {
+                        gauge->Hide();
+                        lblMsg->SetLabel(Tr("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD8\xAA\xD8\xAD\xD9\x85\xD9\x8A\xD9\x84 \xD8\xA7\xD9\x84\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB. \xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD8\xA7\xD9\x84\xD8\xA5\xD9\x86\xD8\xAA\xD8\xB1\xD9\x86\xD8\xAA.", "Failed to download update. Check your connection."));
+                        panel->Layout();
+                    }
+                    });
+                }).detach();
+            });
+
+        std::thread([this, aliveDlg, currentVer, &downloadUrl, gauge, lblMsg, btnInstall, panel, &dlg]() {
+            std::string json;
+            DWORD statusCode = 0;
+            DWORD lastErr = 0;
+
+            auto tryFetch = [&](DWORD accessType) -> bool {
+                json.clear();
+                statusCode = 0;
+                HINTERNET hSession = WinHttpOpen(L"Arkiv-Updater/1.2", accessType, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+                if (!hSession) { lastErr = GetLastError(); return false; }
+
+                DWORD secProto = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | 0x00002000;
+                WinHttpSetOption(hSession, WINHTTP_OPTION_SECURE_PROTOCOLS, &secProto, sizeof(secProto));
+
+                bool ok = false;
+                const wchar_t kApiHost[] = L"api\x2Egithub\x2Ecom";
+                HINTERNET hConnect = WinHttpConnect(hSession, kApiHost, INTERNET_DEFAULT_HTTPS_PORT, 0);
+                if (hConnect) {
+                    HINTERNET hReq = WinHttpOpenRequest(hConnect, L"GET", L"/repos/moaf5000/Arkiv-Releases/releases/latest",
+                        nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+                    if (hReq) {
+                        WinHttpAddRequestHeaders(hReq,
+                            L"User-Agent: Arkiv-Updater/1.2\r\nAccept: application/vnd.github+json\r\n",
+                            (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+
+                        if (WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) &&
+                            WinHttpReceiveResponse(hReq, nullptr)) {
+                            DWORD sz = sizeof(statusCode);
+                            WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &statusCode, &sz, nullptr);
+
+                            DWORD avail = 0;
+                            while (aliveDlg->load() && WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                                std::vector<char> buf(avail + 1, 0);
+                                DWORD readBytes = 0;
+                                if (WinHttpReadData(hReq, buf.data(), avail, &readBytes) && readBytes > 0) {
+                                    json.append(buf.data(), readBytes);
+                                }
+                            }
+                            ok = (statusCode > 0);
+                        }
+                        else {
+                            lastErr = GetLastError();
+                        }
+                        WinHttpCloseHandle(hReq);
+                    }
+                    else { lastErr = GetLastError(); }
+                    WinHttpCloseHandle(hConnect);
+                }
+                else { lastErr = GetLastError(); }
+                WinHttpCloseHandle(hSession);
+                return ok;
+                };
+
+            if (!tryFetch(WINHTTP_ACCESS_TYPE_NO_PROXY)) {
+                tryFetch(WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY);
+            }
+
+            wxString latestTag, foundUrl;
+            size_t tagPos = json.find("\"tag_name\"");
+            if (tagPos != std::string::npos) {
+                size_t q1 = json.find('"', json.find(':', tagPos) + 1);
+                size_t q2 = json.find('"', q1 + 1);
+                if (q1 != std::string::npos && q2 != std::string::npos) {
+                    latestTag = wxString::FromUTF8(json.substr(q1 + 1, q2 - q1 - 1));
+                    if (latestTag.StartsWith("v") || latestTag.StartsWith("V")) latestTag = latestTag.Mid(1);
+                }
+            }
+            size_t urlPos = json.find("\"browser_download_url\"");
+            if (urlPos != std::string::npos) {
+                size_t q1 = json.find('"', json.find(':', urlPos) + 1);
+                size_t q2 = json.find('"', q1 + 1);
+                if (q1 != std::string::npos && q2 != std::string::npos) {
+                    foundUrl = wxString::FromUTF8(json.substr(q1 + 1, q2 - q1 - 1));
+                }
+            }
+
+            wxTheApp->CallAfter([this, aliveDlg, statusCode, lastErr, currentVer, latestTag, foundUrl, &downloadUrl, gauge, lblMsg, btnInstall, panel, &dlg]() {
+                if (!aliveDlg->load()) return;
+                gauge->Hide();
+                if (statusCode == 0 || statusCode >= 500) {
+                    lblMsg->SetLabel(wxString::Format(Tr("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD8\xA7\xD9\x84\xD8\xA7\xD8\xAA\xD8\xB5\xD8\xA7\xD9\x84 \xD8\xA8\xD8\xAE\xD8\xA7\xD8\xAF\xD9\x85 \xD8\xA7\xD9\x84\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB\xD8\xA7\xD8\xAA (%lu).", "Could not reach update server (%lu)."), lastErr));
+                }
+                else if (statusCode == 200 && !latestTag.IsEmpty() && latestTag != currentVer && !foundUrl.IsEmpty()) {
+                    downloadUrl = foundUrl;
+                    lblMsg->SetLabel(wxString::Format(Tr("\xD9\x8A\xD9\x88\xD8\xAC\xD8\xAF \xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB \xD8\xAC\xD8\xAF\xD9\x8A\xD8\xAF (%s)!", "New update available (%s)!"), latestTag));
+                    btnInstall->Show();
+                }
+                else {
+                    lblMsg->SetLabel(wxString::Format(Tr("\xD8\xA3\xD9\x86\xD8\xAA \xD8\xAA\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xAF\xD9\x85 \xD8\xA3\xD8\xAD\xD8\xAF\xD8\xAB \xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1 (%s).", "You are on the latest version (%s)."), currentVer));
+                }
+                panel->Layout();
+                });
+            }).detach();
+#endif
+
+        dlg.ShowModal();
+        aliveDlg->store(false);
+    }
+
+
+
+
+                           
+    void OnShowAboutDialog() {
+        const LangPack& L = m_langs[m_langIdx];
+        wxDialog dlg(this, wxID_ANY,
+            L.isRTL ? wxString::FromUTF8("\xD8\xAD\xD9\x88\xD9\x84 \xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC Arkiv") : wxString("About Arkiv"),
+            wxDefaultPosition, wxSize(470, 355), wxDEFAULT_DIALOG_STYLE);
+        dlg.SetLayoutDirection(wxLayout_LeftToRight);
+        dlg.SetBackgroundColour(m_colBgDark);
+
+#ifdef _WIN32
+        if (HWND hwnd = (HWND)dlg.GetHWND()) {
+            BOOL useDark = m_isDarkTheme ? TRUE : FALSE;
+            DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
+            COLORREF capCol = RGB(m_colBgDark.Red(), m_colBgDark.Green(), m_colBgDark.Blue());
+            DwmSetWindowAttribute(hwnd, 35, &capCol, sizeof(capCol));
+        }
+#endif
+
+        wxPanel* panel = new wxPanel(&dlg);
+        panel->SetBackgroundColour(m_colBgDark);
+        if (L.isRTL) panel->SetLayoutDirection(wxLayout_RightToLeft);
+
+        wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
+
+        // Title
+        wxStaticText* lblTitle = new wxStaticText(panel, wxID_ANY,
+            L.isRTL ? wxString::FromUTF8("Arkiv - \xD9\x85\xD8\xAF\xD9\x8A\xD8\xB1 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA \xD8\xA7\xD9\x84\xD9\x85\xD8\xB6\xD8\xBA\xD9\x88\xD8\xB7\xD8\xA9 \xD8\xA7\xD9\x84\xD8\xB4\xD8\xA7\xD9\x85\xD9\x84")
+            : wxString("Arkiv - All-in-One Archive Manager"),
+            wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
+        lblTitle->SetForegroundColour(m_colTextWhite);
+        wxFont titleF = lblTitle->GetFont();
+        titleF.SetPointSize(13);
+        titleF.SetWeight(wxFONTWEIGHT_BOLD);
+        lblTitle->SetFont(titleF);
+
+        // Rich Description
+        wxStaticText* lblDesc = new wxStaticText(panel, wxID_ANY,
+            L.isRTL ? wxString::FromUTF8("\xD8\xA3\xD8\xAF\xD8\xA7\xD8\xA9 \xD8\xA7\xD8\xAD\xD8\xAA\xD8\xB1\xD8\xA7\xD9\x81\xD9\x8A\xD8\xA9 \xD9\x81\xD8\xA7\xD8\xA6\xD9\x82\xD8\xA9 \xD8\xA7\xD9\x84\xD8\xB3\xD8\xB1\xD8\xB9\xD8\xA9 \xD9\x84\xD8\xB6\xD8\xBA\xD8\xB7 \xD9\x88\xD9\x81\xD9\x83 \xD8\xB6\xD8\xBA\xD8\xB7 \xD8\xAC\xD9\x85\xD9\x8A\xD8\xB9 \xD8\xA7\xD9\x84\xD8\xB5\xD9\x8A\xD8\xBA (7Z, ZIP, RAR, TAR, GZ, XZ, ISO) \xD9\x85\xD8\xB9 \xD8\xAF\xD8\xB9\xD9\x85 \xD8\xA7\xD9\x84\xD8\xAA\xD8\xB4\xD9\x81\xD9\x8A\xD8\xB1 \xD8\xA7\xD9\x84\xD9\x82\xD9\x88\xD9\x8A AES-256\xD8\x8C \xD9\x88\xD8\xA7\xD9\x84\xD9\x85\xD8\xB9\xD8\xA7\xD9\x8A\xD9\x86\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x81\xD9\x88\xD8\xB1\xD9\x8A\xD8\xA9 \xD9\x84\xD9\x84\xD8\xB5\xD9\x88\xD8\xB1 \xD9\x88\xD8\xA7\xD9\x84\xD9\x86\xD8\xB5\xD9\x88\xD8\xB5\xD8\x8C \xD9\x88\xD8\xA7\xD9\x84\xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD8\xB3\xD9\x84\xD8\xA7\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA SHA-256.")
+            : wxString("High-speed archive manager supporting all major formats (7Z, ZIP, RAR, TAR, GZ, XZ, ISO) with AES-256 encryption, instant image & code preview, and SHA-256 integrity verification."),
+            wxDefaultPosition, wxSize(410, -1), wxALIGN_CENTER_HORIZONTAL);
+        lblDesc->Wrap(410);
+        lblDesc->SetForegroundColour(m_colTextMuted);
+        wxFont descF = lblDesc->GetFont();
+        descF.SetPointSize(9);
+        lblDesc->SetFont(descF);
+
+        // Version + Update Button Row
+        wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
+        wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.2.0") : wxString("Version: 1.2.0"),
+            wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
+        lblVer->SetForegroundColour(m_colTextWhite);
+        wxFont verF = lblVer->GetFont();
+        verF.SetPointSize(10);
+        verF.SetWeight(wxFONTWEIGHT_BOLD);
+        lblVer->SetFont(verF);
+
+        FlatButton* btnUpdate = CreateStyledButton(panel, wxID_ANY,
+            L.isRTL ? wxString::FromUTF8("\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB") : wxString("Check Update"),
+            m_colBtnBlue, wxSize(125, 32));
+        btnUpdate->Bind(wxEVT_BUTTON, [this, &dlg](wxCommandEvent&) {
+            dlg.EndModal(wxID_OK);
+            OnCheckForUpdates();
+            });
+
+        verRow->Add(lblVer, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
+        verRow->Add(btnUpdate, 0, wxALIGN_CENTER_VERTICAL);
+
+        // Developer Credit
+        wxStaticText* lblDev = new wxStaticText(panel, wxID_ANY,
+            L.isRTL ? wxString::FromUTF8("\xD8\xAA\xD9\x85 \xD8\xA5\xD8\xB9\xD8\xAF\xD8\xA7\xD8\xAF \xD9\x88\xD8\xAA\xD8\xB7\xD9\x88\xD9\x8A\xD8\xB1 \xD8\xA7\xD9\x84\xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC \xD8\xA8\xD9\x88\xD8\xA7\xD8\xB3\xD8\xB7\xD8\xA9:\xE2\x80\x8F MO-AF Al-Ammari")
+            : wxString("Developed by: MO-AF Al-Ammari"),
+            wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
+        lblDev->SetForegroundColour(m_colTextMuted);
+        wxFont devF = lblDev->GetFont();
+        devF.SetPointSize(9);
+        devF.SetWeight(wxFONTWEIGHT_BOLD);
+        lblDev->SetFont(devF);
+
+        // Close Button
+        FlatButton* btnClose = CreateStyledButton(panel, wxID_CANCEL,
+            L.isRTL ? wxString::FromUTF8("\xD8\xA5\xD8\xBA\xD9\x84\xD8\xA7\xD9\x82") : wxString("Close"),
+            m_colBtnGray, wxSize(120, 34));
+
+        sizer->AddSpacer(18);
+        sizer->Add(lblTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 12);
+        sizer->Add(lblDesc, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+        sizer->Add(verRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        sizer->Add(lblDev, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
+        sizer->Add(btnClose, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
+
+        panel->SetSizer(sizer);
+        wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
+        dlgSizer->Add(panel, 1, wxEXPAND);
+        dlg.SetSizerAndFit(dlgSizer);
+        dlg.CentreOnParent();
+        dlg.ShowModal();
+    }
 
 
 
@@ -1691,19 +2082,21 @@ private:
         lblFont.SetPointSize(10);
         lblFont.SetWeight(wxFONTWEIGHT_BOLD);
 
-        // Theme Row (Centered Label + Button)
+        // Theme Row
         wxBoxSizer* themeRow = new wxBoxSizer(wxHORIZONTAL);
         m_lblSetTheme = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(125, -1), wxALIGN_RIGHT);
-        m_lblSetTheme->SetForegroundColour(m_colTextWhite); m_lblSetTheme->SetFont(lblFont);
+        m_lblSetTheme->SetForegroundColour(m_colTextWhite);
+        m_lblSetTheme->SetFont(lblFont);
         m_btnTheme = CreateStyledButton(page, ID_THEME_SELECT, "", m_colBtnGray, wxSize(130, 36));
         m_btnTheme->SetBitmap(GrayIcon(m_isDarkTheme ? "moon" : "sun"));
         themeRow->Add(m_lblSetTheme, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         themeRow->Add(m_btnTheme, 0, wxALIGN_CENTER_VERTICAL);
 
-        // Language Row (Centered Label + Dropdown)
+        // Language Row
         wxBoxSizer* langRow = new wxBoxSizer(wxHORIZONTAL);
         m_lblSetLang = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(125, -1), wxALIGN_RIGHT);
-        m_lblSetLang->SetForegroundColour(m_colTextWhite); m_lblSetLang->SetFont(lblFont);
+        m_lblSetLang->SetForegroundColour(m_colTextWhite);
+        m_lblSetLang->SetFont(lblFont);
         wxArrayString langNames;
         for (const auto& lp : m_langs) langNames.Add(lp.displayName);
         m_choiceLang = new CenteredComboBox(page, ID_LANG_SELECT, "", wxDefaultPosition, wxSize(220, 36), langNames, wxCB_READONLY);
@@ -1714,7 +2107,9 @@ private:
             m_choiceLang->GetTextCtrl()->SetBackgroundColour(m_colInputDark);
             m_choiceLang->GetTextCtrl()->SetForegroundColour(m_colInputText);
         }
-        wxFont chFont = m_choiceLang->GetFont(); chFont.SetPointSize(10); m_choiceLang->SetFont(chFont);
+        wxFont chFont = m_choiceLang->GetFont();
+        chFont.SetPointSize(10);
+        m_choiceLang->SetFont(chFont);
 
         auto onLangChanged = [this](wxCommandEvent&) {
             if (!m_choiceLang) return;
@@ -1731,17 +2126,16 @@ private:
         langRow->Add(m_lblSetLang, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         langRow->Add(m_choiceLang, 0, wxALIGN_CENTER_VERTICAL);
 
-        // Checkbox
+        // Checkbox & Context Menu
         m_chkOpenAfterExt = new wxCheckBox(page, wxID_ANY, "");
         m_chkOpenAfterExt->SetForegroundColour(m_colTextWhite);
         m_chkOpenAfterExt->SetFont(lblFont);
         m_chkOpenAfterExt->SetValue(m_openAfterExt);
 
-        // Context Menu Button
         m_btnContextMenu = CreateStyledButton(page, ID_CHK_CTX, "", m_ctxMenuEnabled ? wxColour(46, 125, 50) : m_colBtnGray, wxSize(360, 38));
         UpdateContextButtonStyle();
 
-        // Checksum Section (Title + Side-by-side Button & TextBox)
+        // Checksum Section
         m_lblHashTitle = new wxStaticText(page, wxID_ANY, "File checksum tool (SHA-256):", wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
         m_lblHashTitle->SetForegroundColour(m_colTextMuted);
         m_lblHashTitle->SetFont(lblFont);
@@ -1753,23 +2147,19 @@ private:
         hashRow->Add(m_btnCalcHash, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         hashRow->Add(m_txtHashResult, 1, wxALIGN_CENTER_VERTICAL);
 
-        m_lblDeveloper = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
-        m_lblDeveloper->SetForegroundColour(m_colTextMuted);
-        wxFont devFont = m_lblDeveloper->GetFont();
-        devFont.SetPointSize(9);
-        devFont.SetWeight(wxFONTWEIGHT_BOLD);
-        m_lblDeveloper->SetFont(devFont);
+        // About Button
+        m_btnAbout = CreateStyledButton(page, wxID_ANY, "", m_colBtnGray, wxSize(260, 38));
+        m_btnAbout->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnShowAboutDialog(); });
 
         vbox->AddSpacer(14);
-        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
-        vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
-        vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
-        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
-        vbox->Add(m_btnContextMenu, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 20);
-        vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
-        vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT, 24);
-        vbox->AddStretchSpacer(1);
-        vbox->Add(m_lblDeveloper, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
+        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
+        vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
+        vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
+        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
+        vbox->Add(m_btnContextMenu, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
+        vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 6);
+        vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+        vbox->Add(m_btnAbout, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
 
         page->SetSizer(vbox);
         return page;
@@ -1777,10 +2167,17 @@ private:
 
 
 
-
-
-
-
+    void SetStatusMessage(const wxString& msg, bool show = true) {
+        if (!m_lblStatus) return;
+        m_lblStatus->SetLabel(msg);
+        if (show && !msg.IsEmpty() && m_activeTab != 2) {
+            m_lblStatus->Show();
+        }
+        else {
+            m_lblStatus->Hide();
+        }
+        if (m_rootPanel) m_rootPanel->Layout();
+    }
 
     void SwitchTab(int idx) {
         m_activeTab = idx;
@@ -1790,8 +2187,17 @@ private:
         m_btnTabCompress->SetBackgroundColour(idx == 1 ? activeCol : m_colTopBlue);
         m_btnTabSettings->SetBackgroundColour(idx == 2 ? activeCol : m_colTopBlue);
         m_btnTabSettings->SetBitmap(CreateFlatIcon("settings", 20, idx == 2 ? activeCol : m_colTopBlue));
+        if (m_lblStatus) {
+            if (idx == 2 || !m_operationRunning.load()) {
+                m_lblStatus->Hide();
+            }
+            else {
+                m_lblStatus->Show();
+            }
+        }
         m_topBar->Refresh();
         m_topBar->Update();
+        if (m_rootPanel) m_rootPanel->Layout();
     }
 
     void ApplyLanguage() {
@@ -1828,47 +2234,47 @@ private:
         m_btnStartCmp->SetLabel(L.btnStartCmp);
         m_lblSetTitle->SetLabel(L.setTitle);
         m_lblSetLang->SetLabel(L.setLang);
-        m_lblStatus->SetLabel(L.statusReady);
+
+        if (!m_operationRunning.load()) {
+            SetStatusMessage("", false);
+        }
 
         if (m_lblSetTheme) {
-            m_lblSetTheme->SetLabel(L.isRTL ? wxString::FromUTF8("المظهر (Theme):\xE2\x80\x8F") : wxString("Theme:"));
+            m_lblSetTheme->SetLabel(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD9\x85\xD8\xB8\xD9\x87\xD8\xB1 (Theme):\xE2\x80\x8F") : wxString("Theme:"));
         }
         if (m_btnTheme) {
             m_btnTheme->SetLabel(m_isDarkTheme
-                ? (L.isRTL ? wxString::FromUTF8("داكن") : wxString("Dark"))
-                : (L.isRTL ? wxString::FromUTF8("فاتح") : wxString("Light")));
+                ? (L.isRTL ? wxString::FromUTF8("\xD8\xAF\xD8\xA7\xD9\x83\xD9\x86") : wxString("Dark"))
+                : (L.isRTL ? wxString::FromUTF8("\xD9\x81\xD8\xA7\xD8\xAA\xD8\xAD") : wxString("Light")));
             m_btnTheme->SetBitmap(GrayIcon(m_isDarkTheme ? "moon" : "sun"));
         }
         if (m_btnContextMenu) {
             m_btnContextMenu->SetLabel(L.setCtxMenu);
         }
         if (m_lblSplitMB) m_lblSplitMB->SetLabel(L.isRTL
-            ? wxString::FromUTF8("تقسيم MB (0=بدون):\xE2\x80\x8F")
+            ? wxString::FromUTF8("\xD8\xAA\xD9\x82\xD8\xB3\xD9\x8A\xD9\x85 MB (0=\xD8\xA8\xD8\xAF\xD9\x88\xD9\x86):\xE2\x80\x8F")
             : wxString("Split MB (0=off):"));
         if (m_lblHashTitle) m_lblHashTitle->SetLabel(L.isRTL
-            ? wxString::FromUTF8("أداة فحص سلامة الملفات (SHA-256):\xE2\x80\x8F")
+            ? wxString::FromUTF8("\xD8\xA3\xD8\xAF\xD8\xA7\xD8\xA9 \xD9\x81\xD8\xAD\xD8\xB5 \xD8\xB3\xD9\x84\xD8\xA7\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA (SHA-256):\xE2\x80\x8F")
             : wxString("File checksum tool (SHA-256):"));
         if (m_btnCalcHash) m_btnCalcHash->SetLabel(L.isRTL
-            ? wxString::FromUTF8("بصمة SHA-256")
+            ? wxString::FromUTF8("\xD8\xA8\xD8\xB5\xD9\x85\xD8\xA9 SHA-256")
             : wxString("SHA-256 Hash"));
-        if (m_lblDeveloper) {
-            m_lblDeveloper->SetLabel(L.isRTL
-                ? wxString::FromUTF8("\xD8\xAA\xD9\x85 \xD8\xA5\xD8\xB9\xD8\xAF\xD8\xA7\xD8\xAF \xD9\x88\xD8\xAA\xD8\xB7\xD9\x88\xD9\x8A\xD8\xB1 \xD8\xA7\xD9\x84\xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC \xD8\xA8\xD9\x88\xD8\xA7\xD8\xB3\xD8\xB7\xD8\xA9:\xE2\x80\x8F MO-AF Al-Ammari")
-                : wxString("Developed by: MO-AF Al-Ammari"));
-        }
+        if (m_btnAbout) m_btnAbout->SetLabel(L.isRTL
+            ? wxString::FromUTF8("\xD8\xAD\xD9\x88\xD9\x84 \xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC Arkiv")
+            : wxString("About Arkiv"));
 
         if (m_btnGenPass) m_btnGenPass->SetLabel(L.isRTL
-            ? wxString::FromUTF8("توليد")
+            ? wxString::FromUTF8("\xD8\xAA\xD9\x88\xD9\x84\xD9\x8A\xD8\xAF")
             : wxString("Generate"));
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.isRTL
-            ? wxString::FromUTF8("فتح مجلد الحفظ بعد الاستخراج")
+            ? wxString::FromUTF8("\xD9\x81\xD8\xAA\xD8\xAD \xD9\x85\xD8\xAC\xD9\x84\xD8\xAF \xD8\xA7\xD9\x84\xD8\xAD\xD9\x81\xD8\xB8 \xD8\xA8\xD8\xB9\xD8\xAF \xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC")
             : wxString("Open destination folder after extract"));
         if (m_chkDeleteAfter) m_chkDeleteAfter->SetLabel(L.isRTL
-            ? wxString::FromUTF8("حذف الملفات الأصلية بعد الضغط بنجاح")
+            ? wxString::FromUTF8("\xD8\xAD\xD8\xB0\xD9\x81 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB5\xD9\x84\xD9\x8A\xD8\xA9 \xD8\xA8\xD8\xB9\xD8\xAF \xD8\xA7\xD9\x84\xD8\xB6\xD8\xBA\xD8\xB7 \xD8\xA8\xD9\x86\xD8\xAC\xD8\xA7\xD8\xAD")
             : wxString("Delete original files after successful compression"));
         if (m_txtCmpPass) {
             m_txtCmpPass->SetHint(L.extPass);
-
 #ifdef _WIN32
             if (m_txtCmpPass->GetHWND()) {
                 SendMessageW((HWND)m_txtCmpPass->GetHWND(), EM_SETCUEBANNER, TRUE, (LPARAM)L.extPass.wc_str());
@@ -1876,17 +2282,17 @@ private:
 #endif
         }
         if (m_txtPreviewSearch) m_txtPreviewSearch->SetHint(L.isRTL
-            ? wxString::FromUTF8("بحث داخل الأرشيف...")
+            ? wxString::FromUTF8("\xD8\xA8\xD8\xAD\xD8\xAB \xD8\xAF\xD8\xA7\xD8\xAE\xD9\x84 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81...")
             : wxString("Search inside archive..."));
 
         if (m_archivePreview && m_archivePreview->GetColumnCount() >= 3) {
             wxListItem col;
             col.SetMask(wxLIST_MASK_TEXT);
-            col.SetText(L.isRTL ? wxString::FromUTF8("الاسم") : wxString("Name"));
+            col.SetText(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD9\x85") : wxString("Name"));
             m_archivePreview->SetColumn(0, col);
-            col.SetText(L.isRTL ? wxString::FromUTF8("المسار") : wxString("Path"));
+            col.SetText(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB1") : wxString("Path"));
             m_archivePreview->SetColumn(1, col);
-            col.SetText(L.isRTL ? wxString::FromUTF8("الحجم") : wxString("Size"));
+            col.SetText(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xAD\xD8\xAC\xD9\x85") : wxString("Size"));
             m_archivePreview->SetColumn(2, col);
         }
 
@@ -1916,7 +2322,6 @@ private:
         Refresh();
         Update();
     }
-
 
 
     void OnLanguageChoice(wxCommandEvent& event) {
@@ -2201,9 +2606,11 @@ private:
 
     void ClearSidePreview() {
         if (m_previewThumb) { m_previewThumb->SetBitmap(wxNullBitmap); m_previewThumb->Hide(); }
+        if (m_previewTextCtrl) { m_previewTextCtrl->Clear(); m_previewTextCtrl->Hide(); }
         if (m_previewFileInfo) m_previewFileInfo->SetLabel("");
         if (m_previewSideCard) m_previewSideCard->Layout();
     }
+
 
     void UpdateFilesCountLabel() {
         if (!m_lblFilesCount) return;
@@ -2382,7 +2789,7 @@ private:
         if (isImg || isTxt) {
             if (m_previewFileInfo) m_previewFileInfo->SetLabel(Tr("\xD8\xAC\xD8\xA7\xD8\xB1\xD9\x8A \xD8\xAA\xD8\xAD\xD9\x85\xD9\x8A\xD9\x84 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB9\xD8\xA7\xD9\x8A\xD9\x86\xD8\xA9...", "Loading preview..."));
             if (m_previewThumb) m_previewThumb->Hide();
-            if (m_previewTextCtrl) m_previewTextCtrl->Hide();
+            if (m_previewTextCtrl) { m_previewTextCtrl->Clear(); m_previewTextCtrl->Hide(); }
             if (m_previewSideCard) m_previewSideCard->Layout();
 
             const unsigned long long gen = ++m_thumbGeneration;
@@ -2397,7 +2804,7 @@ private:
             const wxString tempDir = m_previewTempDir;
             std::shared_ptr<std::atomic_bool> alive = m_alive;
 
-            std::thread([this, alive, gen, archive, pass, innerPath, fileName, appDir, tempDir, entry, isImg, isTxt]() {
+            std::thread([this, alive, gen, archive, pass, innerPath, fileName, appDir, tempDir, entry, ext, isImg, isTxt]() {
                 if (!wxDirExists(tempDir)) wxFileName::Mkdir(tempDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
                 wxString args = "e " + QuoteArg(archive) + " " + QuoteArg("-o" + tempDir) + " " + QuoteArg(innerPath) + " -y";
                 if (!pass.IsEmpty()) args += " " + QuoteArg("-p" + pass);
@@ -2427,12 +2834,12 @@ private:
                     wxRemoveFile(extractedFile);
                 }
 
-                wxTheApp->CallAfter([this, alive, gen, loadedImg, loadedText, entry, isImg, isTxt]() {
+                wxTheApp->CallAfter([this, alive, gen, loadedImg, loadedText, entry, ext, isImg, isTxt]() {
                     if (!alive->load() || gen != m_thumbGeneration.load()) return;
                     if (isImg && loadedImg.IsOk() && m_previewThumb && m_previewSideCard) {
                         wxSize box = m_previewSideCard->GetClientSize();
                         int maxW = std::max(140, box.GetWidth() - 24);
-                        int maxH = std::max(120, box.GetHeight() - 24);
+                        int maxH = std::max(120, box.GetHeight() - 65);
                         double scale = std::min((double)maxW / loadedImg.GetWidth(), (double)maxH / loadedImg.GetHeight());
                         if (scale > 1.0) scale = 1.0;
                         int newW = std::max(16, (int)(loadedImg.GetWidth() * scale));
@@ -2441,21 +2848,29 @@ private:
                         m_previewThumb->SetBitmap(wxBitmap(scaled));
                         m_previewThumb->Show();
                         if (m_previewTextCtrl) m_previewTextCtrl->Hide();
-                        if (m_previewFileInfo) m_previewFileInfo->SetLabel("");
+                        if (m_previewFileInfo) {
+                            m_previewFileInfo->SetLabel(wxString::Format("%s\n%dx%d px  |  %s bytes",
+                                entry.name, loadedImg.GetWidth(), loadedImg.GetHeight(), FormatWithCommas(entry.bytes)));
+                        }
                         m_previewSideCard->Layout();
                     }
                     else if (isTxt && !loadedText.IsEmpty() && m_previewTextCtrl && m_previewSideCard) {
                         if (m_previewThumb) m_previewThumb->Hide();
                         m_previewTextCtrl->SetValue(loadedText);
                         m_previewTextCtrl->Show();
-                        if (m_previewFileInfo) m_previewFileInfo->SetLabel("");
+                        if (m_previewFileInfo) {
+                            m_previewFileInfo->SetLabel(wxString::Format("%s  (%s bytes)",
+                                entry.name, FormatWithCommas(entry.bytes)));
+                        }
                         m_previewSideCard->Layout();
                     }
                     else {
                         if (m_previewThumb) m_previewThumb->Hide();
                         if (m_previewTextCtrl) m_previewTextCtrl->Hide();
                         if (m_previewFileInfo) {
-                            m_previewFileInfo->SetLabel(entry.name + "\nSize: " + FormatWithCommas(entry.bytes) + " bytes");
+                            wxString typeLabel = ext.IsEmpty() ? wxString("File") : ext.Upper() + " File";
+                            m_previewFileInfo->SetLabel(wxString::Format("%s\n%s  |  %s bytes",
+                                entry.name, typeLabel, FormatWithCommas(entry.bytes)));
                         }
                         if (m_previewSideCard) m_previewSideCard->Layout();
                     }
@@ -2466,17 +2881,20 @@ private:
 
         ++m_thumbGeneration;
         if (m_previewThumb) m_previewThumb->Hide();
-        if (m_previewTextCtrl) m_previewTextCtrl->Hide();
+        if (m_previewTextCtrl) { m_previewTextCtrl->Clear(); m_previewTextCtrl->Hide(); }
         if (m_previewFileInfo) {
             if (entry.directory) {
                 m_previewFileInfo->SetLabel(entry.name + "\n" + Tr("\xD9\x85\xD8\xAC\xD9\x84\xD8\xAF", "Folder"));
             }
             else {
-                m_previewFileInfo->SetLabel(entry.name + "\nSize: " + FormatWithCommas(entry.bytes) + " bytes");
+                wxString typeLabel = ext.IsEmpty() ? wxString("File") : ext.Upper() + " File";
+                m_previewFileInfo->SetLabel(wxString::Format("%s\n%s  |  %s bytes",
+                    entry.name, typeLabel, FormatWithCommas(entry.bytes)));
             }
         }
         if (m_previewSideCard) m_previewSideCard->Layout();
     }
+
 
 
 
@@ -3069,8 +3487,8 @@ private:
             StyleGrayButton(m_btnTheme);
             m_btnTheme->SetBitmap(GrayIcon(m_isDarkTheme ? "moon" : "sun"));
             m_btnTheme->SetLabel(m_isDarkTheme
-                ? (L.isRTL ? wxString::FromUTF8("داكن") : wxString("Dark"))
-                : (L.isRTL ? wxString::FromUTF8("فاتح") : wxString("Light")));
+                ? (L.isRTL ? wxString::FromUTF8("\xD8\xAF\xD8\xA7\xD9\x83\xD9\x86") : wxString("Dark"))
+                : (L.isRTL ? wxString::FromUTF8("\xD9\x81\xD8\xA7\xD8\xAA\xD8\xAD") : wxString("Light")));
         }
         StyleGrayButton(m_btnTestArc);
         if (m_btnTestArc) m_btnTestArc->SetBitmap(GrayIcon("check"));
@@ -3078,6 +3496,7 @@ private:
         if (m_btnGenPass) m_btnGenPass->SetBitmap(GrayIcon("key"));
         StyleGrayButton(m_btnCalcHash);
         if (m_btnCalcHash) m_btnCalcHash->SetBitmap(GrayIcon("shield"));
+        StyleGrayButton(m_btnAbout);
         UpdateContextButtonStyle();
 
         m_rootPanel->SetBackgroundColour(m_colBgDark);
@@ -3108,7 +3527,6 @@ private:
         }
         if (m_lblExtSub) m_lblExtSub->SetForegroundColour(m_colTextMuted);
         if (m_lblHashTitle) m_lblHashTitle->SetForegroundColour(m_colTextMuted);
-        if (m_lblDeveloper) m_lblDeveloper->SetForegroundColour(m_colTextMuted);
         if (m_lblFilesCount) m_lblFilesCount->SetForegroundColour(m_colTextWhite);
         m_lblStatus->SetForegroundColour(m_colTextMuted);
 
@@ -3132,9 +3550,6 @@ private:
     }
 
 
-
-
-  
 
     void OnToggleContextMenu(wxCommandEvent&) {
 #ifdef _WIN32
