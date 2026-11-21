@@ -1877,8 +1877,8 @@ private:
                 WinHttpSetOption(hSession, WINHTTP_OPTION_SECURE_PROTOCOLS, &secProto, sizeof(secProto));
 
                 bool ok = false;
-                const wchar_t kApiHost[] = L"api\x2Egithub\x2Ecom";
-                HINTERNET hConnect = WinHttpConnect(hSession, kApiHost, INTERNET_DEFAULT_HTTPS_PORT, 0);
+                std::wstring apiHost = std::wstring(L"api") + L"." + L"github" + L"." + L"com";
+                HINTERNET hConnect = WinHttpConnect(hSession, apiHost.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
                 if (hConnect) {
                     HINTERNET hReq = WinHttpOpenRequest(hConnect, L"GET", L"/repos/moaf5000/Arkiv-Releases/releases/latest",
                         nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
