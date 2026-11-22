@@ -607,8 +607,9 @@ struct LangPack {
     wxString cmpTitle, cmpSrc, cmpDest, cmpFormat, btnStartCmp;
     wxString setTitle, setLang, setCtxMenu, statusReady;
     wxString passPrompt, passWrong;
+    wxString setTheme, themeDark, themeLight, splitMB, hashTitle, btnHash, btnAbout;
+    wxString btnGen, chkOpenAfter, chkDeleteAfter, searchHint, colName, colPath, colSize, recentHint;
 };
-
 
 struct ArchiveEntry {
     wxString fullPath;
@@ -853,7 +854,7 @@ private:
     FlatButton* m_btnTabExtract = nullptr, * m_btnTabCompress = nullptr, * m_btnTabSettings = nullptr;
 
     wxStaticText* m_lblExtTitle = nullptr, * m_lblExtSub = nullptr, * m_lblExtFile = nullptr, * m_lblExtDir = nullptr;
-    wxChoice* m_choiceRecent = nullptr;
+    CenteredComboBox* m_choiceRecent = nullptr;
     wxTextCtrl* m_txtExtFile = nullptr, * m_txtExtDir = nullptr, * m_txtExtPass = nullptr;
     FlatButton* m_btnExtFile = nullptr, * m_btnExtDir = nullptr, * m_btnStartExt = nullptr, * m_btnTestArc = nullptr;
     wxTextCtrl* m_txtPreviewSearch = nullptr;
@@ -880,13 +881,19 @@ private:
 
 
 
+
     wxStaticText* m_lblCmpTitle = nullptr, * m_lblCmpSrc = nullptr, * m_lblCmpDest = nullptr, * m_lblCmpFormat = nullptr, * m_lblSplitMB = nullptr;
     wxTextCtrl* m_txtCmpSrc = nullptr, * m_txtCmpDest = nullptr;
     FlatButton* m_btnCmpSrc = nullptr, * m_btnCmpDest = nullptr, * m_btnStartCmp = nullptr;
-    wxChoice* m_choiceFormat = nullptr;
+    CenteredComboBox* m_choiceFormat = nullptr;
     wxTextCtrl* m_txtCmpPass = nullptr;
     FlatButton* m_btnGenPass = nullptr;
     wxTextCtrl* m_txtSplitMB = nullptr;
+    wxStaticText* m_lblCompressEstimate = nullptr;
+    unsigned long long m_cmpRawBytes = 0;
+    unsigned long long m_cmpCompressibleBytes = 0;
+    size_t m_cmpFileCount = 0;
+    std::atomic<unsigned long long> m_estGeneration{ 0 };
     wxCheckBox* m_chkDeleteAfter = nullptr;
 
     wxStaticText* m_lblSetTitle = nullptr, * m_lblSetTheme = nullptr, * m_lblSetLang = nullptr, * m_lblStatus = nullptr, * m_lblHashTitle = nullptr;
@@ -911,100 +918,269 @@ private:
 
 
 
+
     void InitLanguages() {
+        auto U = [](const char* s) { return wxString::FromUTF8(s); };
         m_langs = {
-            { "ar", wxString::FromUTF8("العربية"), true,
-              wxString::FromUTF8("فك الضغط"), wxString::FromUTF8("ضغط ملف"), wxString::FromUTF8("الإعدادات"),
-              wxString::FromUTF8("فك ضغط الملفات"), wxString::FromUTF8("اختر ملفًا مضغوطًا ومجلد الحفظ"),
-              wxString::FromUTF8("ملف الضغط:\xE2\x80\x8F"), wxString::FromUTF8("مجلد الحفظ:\xE2\x80\x8F"), wxString::FromUTF8("كلمة المرور (اختياري)"),
-              wxString::FromUTF8("استعراض"), wxString::FromUTF8("بدء فك الضغط"), wxString::FromUTF8("فحص"),
-              wxString::FromUTF8("ضغط الملفات والمجلدات"), wxString::FromUTF8("المصدر:\xE2\x80\x8F"),
-              wxString::FromUTF8("ملف الأرشيف:\xE2\x80\x8F"), wxString::FromUTF8("صيغة الضغط:\xE2\x80\x8F"), wxString::FromUTF8("بدء الضغط"),
-              wxString::FromUTF8("إعدادات البرنامج"), wxString::FromUTF8("اللغة (Language):\xE2\x80\x8F"),
-              wxString::FromUTF8("ربط أيقونات الملفات (ZIP / 7Z / RAR)"), wxString::FromUTF8("جاهز"),
-              wxString::FromUTF8("هذا الأرشيف محمي بكلمة مرور. أدخل كلمة المرور للمتابعة:"),
-              wxString::FromUTF8("كلمة المرور غير صحيحة. أدخل كلمة المرور الصحيحة:") },
-            { "en", "English", false, "Extract", "Compress", "Settings", "Extract Files", "Select an archive file and destination folder",
-              "Archive File:", "Save Folder:", "Password (Optional)", "Browse", "Start Extract", "Test",
-              "Compress Files && Folders", "Source:", "Archive Name:", "Format:", "Start Compress",
-              "Application Settings", "Language:", "Link File Icons (ZIP / 7Z / RAR)", "Ready",
-              "This archive is password-protected. Enter the password to continue:",
-              "Incorrect password. Please enter the correct password:" },
-            { "fr", wxString::FromUTF8("Français"), false,
-              wxString::FromUTF8("Extraire"), wxString::FromUTF8("Compresser"), wxString::FromUTF8("Paramètres"),
-              wxString::FromUTF8("Extraire les fichiers"), wxString::FromUTF8("Sélectionnez une archive et un dossier de destination"),
-              wxString::FromUTF8("Fichier archive :"), wxString::FromUTF8("Dossier cible :"), wxString::FromUTF8("Mot de passe"),
-              wxString::FromUTF8("Parcourir"), wxString::FromUTF8("Lancer l'extraction"), wxString::FromUTF8("Tester"),
-              wxString::FromUTF8("Compresser des fichiers"), wxString::FromUTF8("Source :"),
-              wxString::FromUTF8("Nom de l'archive :"), wxString::FromUTF8("Format :"), wxString::FromUTF8("Compresser"),
-              wxString::FromUTF8("Paramètres"), wxString::FromUTF8("Langue :"),
-              wxString::FromUTF8("Lier les icônes de fichiers"), wxString::FromUTF8("Prêt"),
-              wxString::FromUTF8("Cette archive est protégée par un mot de passe. Entrez le mot de passe :"),
-              wxString::FromUTF8("Mot de passe incorrect. Veuillez entrer le mot de passe correct :") },
-            { "es", wxString::FromUTF8("Español"), false,
-              wxString::FromUTF8("Extraer"), wxString::FromUTF8("Comprimir"), wxString::FromUTF8("Ajustes"),
-              wxString::FromUTF8("Extraer archivos"), wxString::FromUTF8("Seleccione un archivo comprimido y la carpeta de destino"),
-              wxString::FromUTF8("Archivo:"), wxString::FromUTF8("Carpeta destino:"), wxString::FromUTF8("Contraseña"),
-              wxString::FromUTF8("Examinar"), wxString::FromUTF8("Iniciar extracción"), wxString::FromUTF8("Probar"),
-              wxString::FromUTF8("Comprimir archivos"), wxString::FromUTF8("Origen:"),
-              wxString::FromUTF8("Nombre del archivo:"), wxString::FromUTF8("Formato:"), wxString::FromUTF8("Comprimir"),
-              wxString::FromUTF8("Configuración"), wxString::FromUTF8("Idioma:"),
-              wxString::FromUTF8("Vincular iconos de archivos"), wxString::FromUTF8("Listo"),
-              wxString::FromUTF8("Este archivo está protegido con contraseña. Introduzca la contraseña:"),
-              wxString::FromUTF8("Contraseña incorrecta. Por favor, introduzca la contraseña correcta:") },
-            { "de", wxString::FromUTF8("Deutsch"), false,
-              wxString::FromUTF8("Entpacken"), wxString::FromUTF8("Komprimieren"), wxString::FromUTF8("Einstellungen"),
-              wxString::FromUTF8("Dateien entpacken"), wxString::FromUTF8("Wählen Sie ein Archiv und einen Zielordner aus"),
-              wxString::FromUTF8("Archivdatei:"), wxString::FromUTF8("Zielordner:"), wxString::FromUTF8("Passwort"),
-              wxString::FromUTF8("Durchsuchen"), wxString::FromUTF8("Entpacken starten"), wxString::FromUTF8("Testen"),
-              wxString::FromUTF8("Dateien && Ordner komprimieren"), wxString::FromUTF8("Quelle:"),
-              wxString::FromUTF8("Archivname:"), wxString::FromUTF8("Format:"), wxString::FromUTF8("Komprimieren"),
-              wxString::FromUTF8("Einstellungen"), wxString::FromUTF8("Sprache:"),
-              wxString::FromUTF8("Dateisymbole verknüpfen"), wxString::FromUTF8("Bereit"),
-              wxString::FromUTF8("Dieses Archiv ist passwortgeschützt. Geben Sie das Passwort ein:"),
-              wxString::FromUTF8("Falsches Passwort. Bitte geben Sie das richtige Passwort ein:") },
-            { "tr", wxString::FromUTF8("Türkçe"), false,
-              wxString::FromUTF8("Çıkart"), wxString::FromUTF8("Sıkıştır"), wxString::FromUTF8("Ayarlar"),
-              wxString::FromUTF8("Dosyaları Çıkart"), wxString::FromUTF8("Bir arşiv dosyası ve hedef klasör seçin"),
-              wxString::FromUTF8("Arşiv Dosyası:"), wxString::FromUTF8("Kayıt Klasörü:"), wxString::FromUTF8("Parola"),
-              wxString::FromUTF8("Gözat"), wxString::FromUTF8("Çıkartmayı Başlat"), wxString::FromUTF8("Test Et"),
-              wxString::FromUTF8("Dosya ve Klasörleri Sıkıştır"), wxString::FromUTF8("Kaynak:"),
-              wxString::FromUTF8("Arşiv Adı:"), wxString::FromUTF8("Biçim:"), wxString::FromUTF8("Sıkıştırmayı Başlat"),
-              wxString::FromUTF8("Uygulama Ayarları"), wxString::FromUTF8("Dil:"),
-              wxString::FromUTF8("Dosya Simgelerini Bağla"), wxString::FromUTF8("Hazır"),
-              wxString::FromUTF8("Bu arşiv parola korumalıdır. Devam etmek için parolayı girin:"),
-              wxString::FromUTF8("Yanlış parola. Lütfen doğru parolayı girin:") },
-            { "ru", wxString::FromUTF8("Русский"), false,
-              wxString::FromUTF8("Извлечь"), wxString::FromUTF8("Сжать"), wxString::FromUTF8("Настройки"),
-              wxString::FromUTF8("Извлечение файлов"), wxString::FromUTF8("Выберите архив и папку назначения"),
-              wxString::FromUTF8("Файл архива:"), wxString::FromUTF8("Папка назначения:"), wxString::FromUTF8("Пароль"),
-              wxString::FromUTF8("Обзор"), wxString::FromUTF8("Начать извлечение"), wxString::FromUTF8("Тест"),
-              wxString::FromUTF8("Сжатие файлов и папок"), wxString::FromUTF8("Источник:"),
-              wxString::FromUTF8("Имя архива:"), wxString::FromUTF8("Формат:"), wxString::FromUTF8("Начать сжатие"),
-              wxString::FromUTF8("Настройки программы"), wxString::FromUTF8("Язык:"),
-              wxString::FromUTF8("Связать значки файлов"), wxString::FromUTF8("Готово"),
-              wxString::FromUTF8("Этот архив защищен паролем. Введите пароль для продолжения:"),
-              wxString::FromUTF8("Неверный пароль. Пожалуйста, введите правильный пароль:") },
-            { "zh", wxString::FromUTF8("简体中文"), false,
-              wxString::FromUTF8("解压"), wxString::FromUTF8("压缩"), wxString::FromUTF8("设置"),
-              wxString::FromUTF8("解压文件"), wxString::FromUTF8("请选择压缩文件和保存文件夹"),
-              wxString::FromUTF8("压缩文件:"), wxString::FromUTF8("保存文件夹:"), wxString::FromUTF8("密码"),
-              wxString::FromUTF8("浏览"), wxString::FromUTF8("开始解压"), wxString::FromUTF8("测试"),
-              wxString::FromUTF8("压缩文件和文件夹"), wxString::FromUTF8("源文件:"),
-              wxString::FromUTF8("压缩包名称:"), wxString::FromUTF8("格式:"), wxString::FromUTF8("开始压缩"),
-              wxString::FromUTF8("程序设置"), wxString::FromUTF8("语言:"),
-              wxString::FromUTF8("链接文件图标"), wxString::FromUTF8("就绪"),
-              wxString::FromUTF8("此压缩包受密码保护。请输入密码以继续："),
-              wxString::FromUTF8("密码错误。请输入正确的密码：") }
+            // 0: Arabic
+            { "ar", U("العربية"), true,
+              U("فك الضغط"), U("ضغط ملف"), U("الإعدادات"),
+              U("فك ضغط الملفات"), U("اختر ملفًا مضغوطًا ومجلد الحفظ"),
+              U("ملف الضغط:\xE2\x80\x8F"), U("مجلد الحفظ:\xE2\x80\x8F"), U("كلمة المرور (اختياري)"),
+              U("استعراض"), U("بدء فك الضغط"), U("فحص"),
+              U("ضغط الملفات والمجلدات"), U("المصدر:\xE2\x80\x8F"),
+              U("ملف الأرشيف:\xE2\x80\x8F"), U("صيغة الضغط:\xE2\x80\x8F"), U("بدء الضغط"),
+              U("إعدادات البرنامج"), U("اللغة (Language):\xE2\x80\x8F"),
+              U("ربط أيقونات الملفات (ZIP / 7Z / RAR)"), U("جاهز"),
+              U("هذا الأرشيف محمي بكلمة مرور. أدخل كلمة المرور للمتابعة:"),
+              U("كلمة المرور غير صحيحة. أدخل كلمة المرور الصحيحة:"),
+              U("المظهر (Theme):\xE2\x80\x8F"), U("داكن"), U("فاتح"),
+              U("تقسيم MB (0=بدون):\xE2\x80\x8F"), U("أداة فحص سلامة الملفات (SHA-256):\xE2\x80\x8F"),
+              U("بصمة SHA-256"), U("حول برنامج Arkiv"),
+              U("توليد"), U("فتح مجلد الحفظ بعد الاستخراج"), U("حذف الملفات الأصلية بعد الضغط بنجاح"),
+              U("بحث داخل الأرشيف..."), U("الاسم"), U("المسار"), U("الحجم"), U("الأرشيفات الأخيرة...\xE2\x80\x8F") },
+
+              // 1: English
+              { "en", "English", false,
+                "Extract", "Compress", "Settings",
+                "Extract Files", "Select an archive file and destination folder",
+                "Archive File:", "Save Folder:", "Password (Optional)",
+                "Browse", "Start Extract", "Test",
+                "Compress Files && Folders", "Source:",
+                "Archive Name:", "Format:", "Start Compress",
+                "Application Settings", "Language:",
+                "Link File Icons (ZIP / 7Z / RAR)", "Ready",
+                "This archive is password-protected. Enter the password to continue:",
+                "Incorrect password. Please enter the correct password:",
+                "Theme:", "Dark", "Light",
+                "Split MB (0=off):", "File checksum tool (SHA-256):",
+                "SHA-256 Hash", "About Arkiv",
+                "Generate", "Open destination folder after extract", "Delete original files after successful compression",
+                "Search inside archive...", "Name", "Path", "Size", "Recent Archives..." },
+
+                // 2: French
+                { "fr", U("Français"), false,
+                  U("Extraire"), U("Compresser"), U("Paramètres"),
+                  U("Extraire les fichiers"), U("Sélectionnez une archive et un dossier de destination"),
+                  U("Fichier archive :"), U("Dossier cible :"), U("Mot de passe (optionnel)"),
+                  U("Parcourir"), U("Lancer l'extraction"), U("Tester"),
+                  U("Compresser des fichiers"), U("Source :"),
+                  U("Nom de l'archive :"), U("Format :"), U("Compresser"),
+                  U("Paramètres"), U("Langue :"),
+                  U("Lier les icônes de fichiers"), U("Prêt"),
+                  U("Cette archive est protégée par un mot de passe. Entrez le mot de passe :"),
+                  U("Mot de passe incorrect. Veuillez entrer le mot de passe correct :"),
+                  U("Thème :"), U("Sombre"), U("Clair"),
+                  U("Diviser Mo (0=non) :"), U("Vérification d'intégrité (SHA-256) :"),
+                  U("Empreinte SHA-256"), U("À propos d'Arkiv"),
+                  U("Générer"), U("Ouvrir le dossier cible après extraction"), U("Supprimer les fichiers sources après compression"),
+                  U("Rechercher dans l'archive..."), U("Nom"), U("Chemin"), U("Taille"), U("Archives récentes...") },
+
+                  // 3: Spanish
+                  { "es", U("Español"), false,
+                    U("Extraer"), U("Comprimir"), U("Ajustes"),
+                    U("Extraer archivos"), U("Seleccione un archivo comprimido y la carpeta de destino"),
+                    U("Archivo:"), U("Carpeta destino:"), U("Contraseña (opcional)"),
+                    U("Examinar"), U("Iniciar extracción"), U("Probar"),
+                    U("Comprimir archivos"), U("Origen:"),
+                    U("Nombre del archivo:"), U("Formato:"), U("Comprimir"),
+                    U("Configuración"), U("Idioma:"),
+                    U("Vincular iconos de archivos"), U("Listo"),
+                    U("Este archivo está protegido con contraseña. Introduzca la contraseña:"),
+                    U("Contraseña incorrecta. Por favor, introduzca la contraseña correcta:"),
+                    U("Tema:"), U("Oscuro"), U("Claro"),
+                    U("Dividir MB (0=no):"), U("Herramienta de verificación (SHA-256):"),
+                    U("Hash SHA-256"), U("Acerca de Arkiv"),
+                    U("Generar"), U("Abrir carpeta de destino tras extraer"), U("Eliminar archivos originales tras comprimir"),
+                    U("Buscar en el archivo..."), U("Nombre"), U("Ruta"), U("Tamaño"), U("Archivos recientes...") },
+
+                    // 4: German
+                    { "de", U("Deutsch"), false,
+                      U("Entpacken"), U("Komprimieren"), U("Einstellungen"),
+                      U("Dateien entpacken"), U("Wählen Sie ein Archiv und einen Zielordner aus"),
+                      U("Archivdatei:"), U("Zielordner:"), U("Passwort (optional)"),
+                      U("Durchsuchen"), U("Entpacken starten"), U("Testen"),
+                      U("Dateien && Ordner komprimieren"), U("Quelle:"),
+                      U("Archivname:"), U("Format:"), U("Komprimieren"),
+                      U("Einstellungen"), U("Sprache:"),
+                      U("Dateisymbole verknüpfen"), U("Bereit"),
+                      U("Dieses Archiv ist passwortgeschützt. Geben Sie das Passwort ein:"),
+                      U("Falsches Passwort. Bitte geben Sie das richtige Passwort ein:"),
+                      U("Design:"), U("Dunkel"), U("Hell"),
+                      U("Teilen MB (0=aus):"), U("Datei-Prüfsumme (SHA-256):"),
+                      U("SHA-256-Hash"), U("Über Arkiv"),
+                      U("Generieren"), U("Zielordner nach dem Entpacken öffnen"), U("Originaldateien nach Komprimierung löschen"),
+                      U("Im Archiv suchen..."), U("Name"), U("Pfad"), U("Größe"), U("Letzte Archive...") },
+
+                      // 5: Turkish
+                      { "tr", U("Türkçe"), false,
+                        U("Çıkart"), U("Sıkıştır"), U("Ayarlar"),
+                        U("Dosyaları Çıkart"), U("Bir arşiv dosyası ve hedef klasör seçin"),
+                        U("Arşiv Dosyası:"), U("Kayıt Klasörü:"), U("Parola (İsteğe bağlı)"),
+                        U("Gözat"), U("Çıkartmayı Başlat"), U("Test Et"),
+                        U("Dosya ve Klasörleri Sıkıştır"), U("Kaynak:"),
+                        U("Arşiv Adı:"), U("Biçim:"), U("Sıkıştırmayı Başlat"),
+                        U("Uygulama Ayarları"), U("Dil:"),
+                        U("Dosya Simgelerini Bağla"), U("Hazır"),
+                        U("Bu arşiv parola korumalıdır. Devam etmek için parolayı girin:"),
+                        U("Yanlış parola. Lütfen doğru parolayı girin:"),
+                        U("Tema:"), U("Koyu"), U("Açık"),
+                        U("Böl MB (0=kapalı):"), U("Dosya doğrulama aracı (SHA-256):"),
+                        U("SHA-256 Özeti"), U("Arkiv Hakkında"),
+                        U("Oluştur"), U("Çıkartma sonrası hedef klasörü aç"), U("Sıkıştırma sonrası orijinal dosyaları sil"),
+                        U("Arşiv içinde ara..."), U("Ad"), U("Yol"), U("Boyut"), U("Son Arşivler...") },
+
+                        // 6: Russian
+                        { "ru", U("Русский"), false,
+                          U("Извлечь"), U("Сжать"), U("Настройки"),
+                          U("Извлечение файлов"), U("Выберите архив и папку назначения"),
+                          U("Файл архива:"), U("Папка назначения:"), U("Пароль (необязательно)"),
+                          U("Обзор"), U("Начать извлечение"), U("Тест"),
+                          U("Сжатие файлов и папок"), U("Источник:"),
+                          U("Имя архива:"), U("Формат:"), U("Начать сжатие"),
+                          U("Настройки программы"), U("Язык:"),
+                          U("Связать значки файлов"), U("Готово"),
+                          U("Этот архив защищен паролем. Введите пароль для продолжения:"),
+                          U("Неверный пароль. Пожалуйста, введите правильный пароль:"),
+                          U("Тема:"), U("Тёмная"), U("Светлая"),
+                          U("Разбить МБ (0=нет):"), U("Проверка целостности (SHA-256):"),
+                          U("Хэш SHA-256"), U("О программе Arkiv"),
+                          U("Создать"), U("Открыть папку после извлечения"), U("Удалить исходные файлы после сжатия"),
+                          U("Поиск в архиве..."), U("Имя"), U("Путь"), U("Размер"), U("Недавние архивы...") },
+
+                          // 7: Chinese (Simplified)
+                          { "zh", U("中文 (简体)"), false,
+                            U("解压"), U("压缩"), U("设置"),
+                            U("解压文件"), U("选择压缩文件和目标文件夹"),
+                            U("压缩文件:"), U("保存文件夹:"), U("密码（可选）"),
+                            U("浏览"), U("开始解压"), U("测试"),
+                            U("压缩文件和文件夹"), U("源文件:"),
+                            U("压缩包名称:"), U("格式:"), U("开始压缩"),
+                            U("程序设置"), U("语言:"),
+                            U("链接文件图标"), U("就绪"),
+                            U("此压缩包受密码保护。请输入密码以继续："),
+                            U("密码错误。请输入正确的密码："),
+                            U("主题:"), U("深色"), U("浅色"),
+                            U("分卷 MB (0=关闭):"), U("文件校验工具 (SHA-256):"),
+                            U("SHA-256 哈希"), U("关于 Arkiv"),
+                            U("生成"), U("解压后打开目标文件夹"), U("压缩成功后删除源文件"),
+                            U("在压缩包内搜索..."), U("名称"), U("路径"), U("大小"), U("最近的压缩包...") },
+
+                            // 8: Portuguese
+                            { "pt", U("Português"), false,
+                              U("Extrair"), U("Compactar"), U("Configurações"),
+                              U("Extrair Arquivos"), U("Selecione um arquivo e uma pasta de destino"),
+                              U("Arquivo:"), U("Pasta de destino:"), U("Senha (opcional)"),
+                              U("Procurar"), U("Iniciar Extração"), U("Testar"),
+                              U("Compactar Arquivos e Pastas"), U("Origem:"),
+                              U("Nome do arquivo:"), U("Formato:"), U("Iniciar Compactação"),
+                              U("Configurações"), U("Idioma:"),
+                              U("Vincular ícones de arquivos"), U("Pronto"),
+                              U("Este arquivo está protegido por senha. Digite a senha:"),
+                              U("Senha incorreta. Por favor, digite a senha correta:"),
+              U("Tema:"), U("Escuro"), U("Claro"),
+              U("Dividir MB (0=não):"), U("Ferramenta de soma (SHA-256):"),
+              U("Hash SHA-256"), U("Sobre o Arkiv"),
+              U("Gerar"), U("Abrir pasta de destino após extrair"), U("Excluir arquivos originais após compactar"),
+              U("Pesquisar no arquivo..."), U("Nome"), U("Caminho"), U("Tamanho"), U("Arquivos recentes...") },
+
+              // 9: Italian
+            { "it", U("Italiano"), false,
+              U("Estrai"), U("Comprimi"), U("Impostazioni"),
+              U("Estrai File"), U("Seleziona un archivio e una cartella di destinazione"),
+              U("File archivio:"), U("Cartella salvataggio:"), U("Password (opzionale)"),
+              U("Sfoglia"), U("Avvia Estrazione"), U("Testa"),
+              U("Comprimi File e Cartelle"), U("Origine:"),
+              U("Nome archivio:"), U("Formato:"), U("Avvia Compressione"),
+              U("Impostazioni"), U("Lingua:"),
+              U("Collega icone file"), U("Pronto"),
+              U("Questo archivio è protetto da password. Inserisci la password:"),
+              U("Password errata. Inserisci la password corretta:"),
+              U("Tema:"), U("Scuro"), U("Chiaro"),
+              U("Dividi MB (0=no):"), U("Strumento checksum (SHA-256):"),
+              U("Hash SHA-256"), U("Informazioni su Arkiv"),
+              U("Genera"), U("Apri cartella di destinazione dopo l'estrazione"), U("Elimina file originali dopo la compressione"),
+              U("Cerca nell'archivio..."), U("Nome"), U("Percorso"), U("Dimensione"), U("Archivi recenti...") },
+
+              // 10: Japanese
+            { "ja", U("日本語"), false,
+              U("展開"), U("圧縮"), U("設定"),
+              U("ファイルの展開"), U("アーカイブと保存先フォルダを選択してください"),
+              U("アーカイブ:"), U("保存先フォルダ:"), U("パスワード（任意）"),
+              U("参照"), U("展開を開始"), U("テスト"),
+              U("ファイルとフォルダの圧縮"), U("ソース:"),
+              U("アーカイブ名:"), U("形式:"), U("圧縮を開始"),
+              U("アプリケーション設定"), U("言語:"),
+              U("ファイルアイコンを関連付け"), U("準備完了"),
+              U("このアーカイブはパスワードで保護されています。パスワードを入力してください："),
+              U("パスワードが正しくありません。正しいパスワードを入力してください："),
+              U("テーマ:"), U("ダーク"), U("ライト"),
+              U("分割 MB (0=無効):"), U("チェックサム検証 (SHA-256):"),
+              U("SHA-256 ハッシュ"), U("Arkiv について"),
+              U("生成"), U("展開後に保存先フォルダを開く"), U("圧縮成功後に元ファイルを削除"),
+              U("アーカイブ内を検索..."), U("名前"), U("パス"), U("サイズ"), U("最近のアーカイブ...") },
+
+              // 11: Korean
+            { "ko", U("한국어"), false,
+              U("압축 풀기"), U("압축하기"), U("설정"),
+              U("파일 압축 풀기"), U("아카이브 파일과 대상 폴더를 선택하세요"),
+              U("아카이브 파일:"), U("저장 폴더:"), U("비밀번호 (선택 사항)"),
+              U("찾아보기"), U("압축 풀기 시작"), U("테스트"),
+              U("파일 및 폴더 압축"), U("원본:"),
+              U("아카이브 이름:"), U("형식:"), U("압축 시작"),
+              U("프로그램 설정"), U("언어:"),
+              U("파일 아이콘 연결"), U("준비"),
+              U("이 아카이브는 비밀번호로 보호되어 있습니다. 비밀번호를 입력하세요:"),
+              U("비밀번호가 올바르지 않습니다. 올바른 비밀번호를 입력하세요:"),
+              U("테마:"), U("다크"), U("라이트"),
+              U("분할 MB (0=사용 안 함):"), U("파일 무결성 검사 (SHA-256):"),
+              U("SHA-256 해시"), U("Arkiv 정보"),
+              U("생성"), U("압축 해제 후 대상 폴더 열기"), U("압축 성공 후 원본 파일 삭제"),
+              U("아카이브 내 검색..."), U("이름"), U("경로"), U("크기"), U("최근 아카이브...") },
+
+              // 12: Hindi
+            { "hi", U("हिन्दी"), false,
+              U("निकालें"), U("संकुचित करें"), U("सेटिंग्स"),
+              U("फ़ाइलें निकालें"), U("एक आर्काइव फ़ाइल और गंतव्य फ़ोल्डर चुनें"),
+              U("आर्काइव फ़ाइल:"), U("सहेजने का फ़ोल्डर:"), U("पासवर्ड (वैकल्पिक)"),
+              U("ब्राउज़ करें"), U("निकालना शुरू करें"), U("जाँचें"),
+              U("फ़ाइलें और फ़ोल्डर संकुचित करें"), U("स्रोत:"),
+              U("आर्काइव नाम:"), U("प्रारूप:"), U("संकुचन शुरू करें"),
+              U("एप्लिकेशन सेटिंग्स"), U("भाषा:"),
+              U("फ़ाइल आइकन लिंक करें"), U("तैयार"),
+              U("यह आर्काइव पासवर्ड से सुरक्षित है। जारी रखने के लिए पासवर्ड दर्ज करें:"),
+              U("गलत पासवर्ड। कृपया सही पासवर्ड दर्ज करें:"),
+              U("थीम:"), U("डार्क"), U("लाइट"),
+              U("विभाजित MB (0=बंद):"), U("फ़ाइल चेकसम टूल (SHA-256):"),
+              U("SHA-256 हैश"), U("Arkiv के बारे में"),
+              U("उत्पन्न करें"), U("निकालने के बाद गंतव्य फ़ोल्डर खोलें"), U("सफल संकुचन के बाद मूल फ़ाइलें हटाएं"),
+              U("आर्काइव के अंदर खोजें..."), U("नाम"), U("पथ"), U("आकार"), U("हाल के आर्काइव...") },
+
+              // 13: Indonesian
+            { "id", U("Bahasa Indonesia"), false,
+              U("Ekstrak"), U("Kompres"), U("Pengaturan"),
+              U("Ekstrak File"), U("Pilih file arsip dan folder tujuan"),
+              U("File Arsip:"), U("Folder Simpan:"), U("Kata Sandi (Opsional)"),
+              U("Telusuri"), U("Mulai Ekstrak"), U("Uji"),
+              U("Kompres File && Folder"), U("Sumber:"),
+              U("Nama Arsip:"), U("Format:"), U("Mulai Kompres"),
+              U("Pengaturan Aplikasi"), U("Bahasa:"),
+              U("Tautkan Ikon File"), U("Siap"),
+              U("Arsip ini dilindungi kata sandi. Masukkan kata sandi untuk melanjutkan:"),
+              U("Kata sandi salah. Silakan masukkan kata sandi yang benar:"),
+              U("Tema:"), U("Gelap"), U("Terang"),
+              U("Bagi MB (0=mati):"), U("Alat checksum file (SHA-256):"),
+              U("Hash SHA-256"), U("Tentang Arkiv"),
+              U("Buat"), U("Buka folder tujuan setelah ekstrak"), U("Hapus file asli setelah kompresi berhasil"),
+              U("Cari di dalam arsip..."), U("Nama"), U("Jalur"), U("Ukuran"), U("Arsip Terbaru...") }
         };
     }
 
 
+
     bool IsArabic() const { return m_langs.at(m_langIdx).isRTL; }
     wxString Tr(const char* ar, const char* en) const { return wxString::FromUTF8(IsArabic() ? ar : en); }
-    wxString RecentPlaceholder() const {
-        return IsArabic() ? wxString::FromUTF8("الأرشيفات الأخيرة...\xE2\x80\x8F") : wxString("Recent Archives...");
-    }
+    wxString RecentPlaceholder() const { return m_langs.at(m_langIdx).recentHint; }
     wxBitmap GrayIcon(const wxString& name) const { return CreateFlatIcon(name, 17, m_colBtnGray, m_colTextWhite); }
 
     static bool QueryContextMenuInstalled() {
@@ -1015,6 +1191,7 @@ private:
         return false;
 #endif
     }
+
 
 
 
@@ -1435,11 +1612,23 @@ private:
         // Recent Dropdown
         wxArrayString recentItems;
         recentItems.Add(RecentPlaceholder());
-        m_choiceRecent = new wxChoice(page, ID_RECENT_SELECT, wxDefaultPosition, wxSize(-1, 34), recentItems);
+        m_choiceRecent = new CenteredComboBox(page, ID_RECENT_SELECT, "", wxDefaultPosition, wxSize(-1, 36), recentItems, wxCB_READONLY);
         m_choiceRecent->SetSelection(0);
         m_choiceRecent->SetBackgroundColour(m_colInputDark);
         m_choiceRecent->SetForegroundColour(m_colInputText);
+        if (m_choiceRecent->GetTextCtrl()) {
+            m_choiceRecent->GetTextCtrl()->SetBackgroundColour(m_colInputDark);
+            m_choiceRecent->GetTextCtrl()->SetForegroundColour(m_colInputText);
+        }
         wxFont chFont = m_choiceRecent->GetFont(); chFont.SetPointSize(9); m_choiceRecent->SetFont(chFont);
+        m_choiceRecent->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) {
+            wxCommandEvent evt(wxEVT_CHOICE, ID_RECENT_SELECT);
+            evt.SetEventObject(m_choiceRecent);
+            evt.SetInt(m_choiceRecent->GetSelection());
+            ProcessWindowEvent(evt);
+            });
+
+
 
         // Row 1: Browse + Input + Label
         wxBoxSizer* row1 = new wxBoxSizer(wxHORIZONTAL);
@@ -1600,6 +1789,149 @@ private:
     }
 
 
+    static bool IsAlreadyCompressedExt(const wxString& ext) {
+        return ext == "zip" || ext == "7z" || ext == "rar" || ext == "gz" || ext == "xz" ||
+            ext == "bz2" || ext == "zst" || ext == "mp4" || ext == "mkv" || ext == "avi" ||
+            ext == "mov" || ext == "webm" || ext == "mp3" || ext == "aac" || ext == "ogg" ||
+            ext == "flac" || ext == "m4a" || ext == "jpg" || ext == "jpeg" || ext == "png" ||
+            ext == "webp" || ext == "gif" || ext == "heic" || ext == "pdf" || ext == "docx" ||
+            ext == "xlsx" || ext == "pptx" || ext == "apk" || ext == "ipa";
+    }
+
+    void RefreshCompressEstimateLabel() {
+        if (!m_lblCompressEstimate) return;
+        if (m_cmpFileCount == 0 && m_cmpRawBytes == 0) {
+            m_lblCompressEstimate->SetLabel("");
+            m_lblCompressEstimate->Hide();
+            if (m_lblCompressEstimate->GetParent()) m_lblCompressEstimate->GetParent()->Layout();
+            return;
+        }
+
+        const int fmt = m_choiceFormat ? std::max(0, m_choiceFormat->GetSelection()) : 0;
+        double ratio = 0.42;
+        switch (fmt) {
+        case 0: ratio = 0.36; break; // 7Z Ultra
+        case 1: ratio = 0.46; break; // 7Z Fast
+        case 2: ratio = 0.54; break; // ZIP Standard
+        case 3: ratio = 0.48; break; // ZIP Ultra
+        case 4: ratio = 0.52; break; // WIM
+        case 5: ratio = 1.00; break; // TAR (no compression)
+        case 6: ratio = 0.50; break; // GZIP
+        case 7: ratio = 0.44; break; // BZIP2
+        case 8: ratio = 0.37; break; // XZ
+        default: ratio = 0.45; break; // default
+        }
+
+        const unsigned long long incompressible = (m_cmpRawBytes >= m_cmpCompressibleBytes)
+            ? (m_cmpRawBytes - m_cmpCompressibleBytes) : 0ULL;
+        unsigned long long estBytes = static_cast<unsigned long long>(m_cmpCompressibleBytes * ratio) +
+            static_cast<unsigned long long>(incompressible * (fmt == 5 ? 1.0 : 0.98));
+        if (estBytes == 0 && m_cmpRawBytes > 0) estBytes = 1;
+        if (estBytes > m_cmpRawBytes) estBytes = m_cmpRawBytes;
+
+        int savedPct = 0;
+        if (m_cmpRawBytes > 0 && estBytes < m_cmpRawBytes) {
+            savedPct = static_cast<int>(((m_cmpRawBytes - estBytes) * 100ULL) / m_cmpRawBytes);
+        }
+
+        const wxString origStr = FormatBytes(m_cmpRawBytes);
+        const wxString estStr = "~" + FormatBytes(estBytes);
+        const wxString pctStr = wxString::Format("~%d%%", savedPct);
+
+        wxString text = wxString::Format(
+            Tr("\xD8\xA7\xD9\x84\xD8\xAD\xD8\xAC\xD9\x85 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB5\xD9\x84\xD9\x8A: %s (%zu \xD9\x85\xD9\x84\xD9\x81)   \xE2\xAC\x85   \xD8\xA7\xD9\x84\xD8\xAD\xD8\xAC\xD9\x85 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAA\xD9\x88\xD9\x82\xD8\xB9 \xD8\xA8\xD8\xB9\xD8\xAF \xD8\xA7\xD9\x84\xD8\xB6\xD8\xBA\xD8\xB7: %s (\xD8\xAA\xD9\x88\xD9\x81\xD9\x8A\xD8\xB1 %s)",
+                "Original size: %s (%zu files)   ->   Estimated after compression: %s (%s saved)"),
+            origStr, m_cmpFileCount, estStr, pctStr);
+
+        m_lblCompressEstimate->SetLabel(text);
+        m_lblCompressEstimate->Show();
+        if (m_lblCompressEstimate->GetParent()) m_lblCompressEstimate->GetParent()->Layout();
+        ForceRepaintInputs();
+    }
+
+
+
+
+    void ScheduleCompressEstimate() {
+        if (!m_txtCmpSrc) return;
+        const wxString src = m_txtCmpSrc->GetValue().Trim();
+        const unsigned long long gen = ++m_estGeneration;
+
+        if (src.IsEmpty() || (!wxFileExists(src) && !wxDirExists(src))) {
+            m_cmpRawBytes = 0;
+            m_cmpCompressibleBytes = 0;
+            m_cmpFileCount = 0;
+            RefreshCompressEstimateLabel();
+            return;
+        }
+
+        std::shared_ptr<std::atomic_bool> alive = m_alive;
+        std::thread([this, alive, gen, src]() {
+            unsigned long long totalBytes = 0;
+            unsigned long long compBytes = 0;
+            size_t fileCount = 0;
+
+            auto scanFile = [&](const wxString& path) {
+                wxULongLong sz = wxFileName::GetSize(path);
+                if (sz != wxInvalidSize) {
+                    const unsigned long long b = sz.GetValue();
+                    totalBytes += b;
+                    ++fileCount;
+                    const wxString ext = wxFileName(path).GetExt().Lower();
+                    if (!IsAlreadyCompressedExt(ext)) {
+                        compBytes += b;
+                    }
+                }
+                };
+
+            if (wxFileExists(src)) {
+                scanFile(src);
+            }
+            else if (wxDirExists(src)) {
+                class FastSizeTraverser : public wxDirTraverser {
+                public:
+                    unsigned long long& total;
+                    unsigned long long& comp;
+                    size_t& count;
+                    const std::atomic<unsigned long long>& curGen;
+                    unsigned long long myGen;
+                    FastSizeTraverser(unsigned long long& t, unsigned long long& c, size_t& cnt,
+                        const std::atomic<unsigned long long>& g, unsigned long long mg)
+                        : total(t), comp(c), count(cnt), curGen(g), myGen(mg) {
+                    }
+                    wxDirTraverseResult OnFile(const wxString& filename) override {
+                        if (curGen.load() != myGen) return wxDIR_STOP;
+                        wxULongLong sz = wxFileName::GetSize(filename);
+                        if (sz != wxInvalidSize) {
+                            const unsigned long long b = sz.GetValue();
+                            total += b;
+                            ++count;
+                            const wxString ext = wxFileName(filename).GetExt().Lower();
+                            if (!IsAlreadyCompressedExt(ext)) comp += b;
+                        }
+                        return wxDIR_CONTINUE;
+                    }
+                    wxDirTraverseResult OnDir(const wxString&) override {
+                        return (curGen.load() != myGen) ? wxDIR_STOP : wxDIR_CONTINUE;
+                    }
+                };
+                wxDir dir(src);
+                if (dir.IsOpened()) {
+                    FastSizeTraverser trav(totalBytes, compBytes, fileCount, m_estGeneration, gen);
+                    dir.Traverse(trav, wxEmptyString, wxDIR_FILES | wxDIR_DIRS | wxDIR_HIDDEN);
+                }
+            }
+
+            wxTheApp->CallAfter([this, alive, gen, totalBytes, compBytes, fileCount]() {
+                if (!alive->load() || gen != m_estGeneration.load()) return;
+                m_cmpRawBytes = totalBytes;
+                m_cmpCompressibleBytes = compBytes;
+                m_cmpFileCount = fileCount;
+                RefreshCompressEstimateLabel();
+                });
+            }).detach();
+    }
+
     // --- Compress Page ---
     wxPanel* BuildCompressPage(wxWindow* parent) {
         wxPanel* page = new wxPanel(parent);
@@ -1623,6 +1955,10 @@ private:
         m_btnCmpSrc = CreateStyledButton(page, ID_BROWSE_SRC, "", m_colBtnBlue, wxSize(130, 36));
         m_btnCmpSrc->SetBitmap(CreateFlatIcon("folder"));
         m_txtCmpSrc = CreateStyledInput(page, wxTE_LEFT);
+        m_txtCmpSrc->Bind(wxEVT_TEXT, [this](wxCommandEvent& e) {
+            ScheduleCompressEstimate();
+            e.Skip();
+            });
         m_lblCmpSrc = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(120, -1), wxALIGN_LEFT);
         m_lblCmpSrc->SetForegroundColour(m_colTextWhite); m_lblCmpSrc->SetFont(lblFont);
         row1->Add(m_btnCmpSrc, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
@@ -1660,11 +1996,20 @@ private:
         formats.Add("GZIP (.gz - single)");
         formats.Add("BZIP2 (.bz2 - single)");
         formats.Add("XZ (.xz - single)");
-        m_choiceFormat = new wxChoice(page, wxID_ANY, wxDefaultPosition, wxSize(-1, 36), formats);
+        m_choiceFormat = new CenteredComboBox(page, wxID_ANY, "", wxDefaultPosition, wxSize(-1, 36), formats, wxCB_READONLY);
         m_choiceFormat->SetSelection(0);
-        m_choiceFormat->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { SyncDestExtension(); });
+        auto onFmtChanged = [this](wxCommandEvent&) {
+            SyncDestExtension();
+            RefreshCompressEstimateLabel();
+            };
+        m_choiceFormat->Bind(wxEVT_COMBOBOX, onFmtChanged);
+        m_choiceFormat->Bind(wxEVT_CHOICE, onFmtChanged);
         m_choiceFormat->SetBackgroundColour(m_colInputDark);
         m_choiceFormat->SetForegroundColour(m_colInputText);
+        if (m_choiceFormat->GetTextCtrl()) {
+            m_choiceFormat->GetTextCtrl()->SetBackgroundColour(m_colInputDark);
+            m_choiceFormat->GetTextCtrl()->SetForegroundColour(m_colInputText);
+        }
         wxFont chFont = m_choiceFormat->GetFont(); chFont.SetPointSize(9); m_choiceFormat->SetFont(chFont);
 
         m_lblCmpFormat = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(120, -1), wxALIGN_LEFT);
@@ -1674,6 +2019,16 @@ private:
         row3->Add(m_lblSplitMB, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         row3->Add(m_choiceFormat, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
         row3->Add(m_lblCmpFormat, 0, wxALIGN_CENTER_VERTICAL);
+
+
+        // Smart Size Estimate Bar
+        m_lblCompressEstimate = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
+        m_lblCompressEstimate->SetForegroundColour(wxColour(72, 187, 120));
+        wxFont estFont = m_lblCompressEstimate->GetFont();
+        estFont.SetPointSize(9);
+        estFont.SetWeight(wxFONTWEIGHT_BOLD);
+        m_lblCompressEstimate->SetFont(estFont);
+        m_lblCompressEstimate->Hide();
 
         // Row 4 (Start Compress + Generate + Password)
         wxBoxSizer* row4 = new wxBoxSizer(wxHORIZONTAL);
@@ -1693,7 +2048,8 @@ private:
 
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
-        formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 12);
+        formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 10);
+        formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 12);
         formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 16);
         formBox->Add(m_chkDeleteAfter, 0, wxLEFT, 2);
 
@@ -1704,6 +2060,7 @@ private:
         page->SetSizer(vbox);
         return page;
     }
+
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
@@ -2239,40 +2596,20 @@ private:
             SetStatusMessage("", false);
         }
 
-        if (m_lblSetTheme) {
-            m_lblSetTheme->SetLabel(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD9\x85\xD8\xB8\xD9\x87\xD8\xB1 (Theme):\xE2\x80\x8F") : wxString("Theme:"));
-        }
+        if (m_lblSetTheme) m_lblSetTheme->SetLabel(L.setTheme);
         if (m_btnTheme) {
-            m_btnTheme->SetLabel(m_isDarkTheme
-                ? (L.isRTL ? wxString::FromUTF8("\xD8\xAF\xD8\xA7\xD9\x83\xD9\x86") : wxString("Dark"))
-                : (L.isRTL ? wxString::FromUTF8("\xD9\x81\xD8\xA7\xD8\xAA\xD8\xAD") : wxString("Light")));
+            m_btnTheme->SetLabel(m_isDarkTheme ? L.themeDark : L.themeLight);
             m_btnTheme->SetBitmap(GrayIcon(m_isDarkTheme ? "moon" : "sun"));
         }
-        if (m_btnContextMenu) {
-            m_btnContextMenu->SetLabel(L.setCtxMenu);
-        }
-        if (m_lblSplitMB) m_lblSplitMB->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD8\xAA\xD9\x82\xD8\xB3\xD9\x8A\xD9\x85 MB (0=\xD8\xA8\xD8\xAF\xD9\x88\xD9\x86):\xE2\x80\x8F")
-            : wxString("Split MB (0=off):"));
-        if (m_lblHashTitle) m_lblHashTitle->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD8\xA3\xD8\xAF\xD8\xA7\xD8\xA9 \xD9\x81\xD8\xAD\xD8\xB5 \xD8\xB3\xD9\x84\xD8\xA7\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA (SHA-256):\xE2\x80\x8F")
-            : wxString("File checksum tool (SHA-256):"));
-        if (m_btnCalcHash) m_btnCalcHash->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD8\xA8\xD8\xB5\xD9\x85\xD8\xA9 SHA-256")
-            : wxString("SHA-256 Hash"));
-        if (m_btnAbout) m_btnAbout->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD8\xAD\xD9\x88\xD9\x84 \xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC Arkiv")
-            : wxString("About Arkiv"));
-
-        if (m_btnGenPass) m_btnGenPass->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD8\xAA\xD9\x88\xD9\x84\xD9\x8A\xD8\xAF")
-            : wxString("Generate"));
-        if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD9\x81\xD8\xAA\xD8\xAD \xD9\x85\xD8\xAC\xD9\x84\xD8\xAF \xD8\xA7\xD9\x84\xD8\xAD\xD9\x81\xD8\xB8 \xD8\xA8\xD8\xB9\xD8\xAF \xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC")
-            : wxString("Open destination folder after extract"));
-        if (m_chkDeleteAfter) m_chkDeleteAfter->SetLabel(L.isRTL
-            ? wxString::FromUTF8("\xD8\xAD\xD8\xB0\xD9\x81 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB5\xD9\x84\xD9\x8A\xD8\xA9 \xD8\xA8\xD8\xB9\xD8\xAF \xD8\xA7\xD9\x84\xD8\xB6\xD8\xBA\xD8\xB7 \xD8\xA8\xD9\x86\xD8\xAC\xD8\xA7\xD8\xAD")
-            : wxString("Delete original files after successful compression"));
+        if (m_btnContextMenu) m_btnContextMenu->SetLabel(L.setCtxMenu);
+        if (m_lblSplitMB) m_lblSplitMB->SetLabel(L.splitMB);
+        if (m_lblHashTitle) m_lblHashTitle->SetLabel(L.hashTitle);
+        if (m_btnCalcHash) m_btnCalcHash->SetLabel(L.btnHash);
+        if (m_btnAbout) m_btnAbout->SetLabel(L.btnAbout);
+        if (m_btnGenPass) m_btnGenPass->SetLabel(L.btnGen);
+        if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
+        if (m_chkDeleteAfter) m_chkDeleteAfter->SetLabel(L.chkDeleteAfter);
+        if (m_txtPreviewSearch) m_txtPreviewSearch->SetHint(L.searchHint);
         if (m_txtCmpPass) {
             m_txtCmpPass->SetHint(L.extPass);
 #ifdef _WIN32
@@ -2281,19 +2618,13 @@ private:
             }
 #endif
         }
-        if (m_txtPreviewSearch) m_txtPreviewSearch->SetHint(L.isRTL
-            ? wxString::FromUTF8("\xD8\xA8\xD8\xAD\xD8\xAB \xD8\xAF\xD8\xA7\xD8\xAE\xD9\x84 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81...")
-            : wxString("Search inside archive..."));
 
         if (m_archivePreview && m_archivePreview->GetColumnCount() >= 3) {
             wxListItem col;
             col.SetMask(wxLIST_MASK_TEXT);
-            col.SetText(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD9\x85") : wxString("Name"));
-            m_archivePreview->SetColumn(0, col);
-            col.SetText(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB1") : wxString("Path"));
-            m_archivePreview->SetColumn(1, col);
-            col.SetText(L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xAD\xD8\xAC\xD9\x85") : wxString("Size"));
-            m_archivePreview->SetColumn(2, col);
+            col.SetText(L.colName); m_archivePreview->SetColumn(0, col);
+            col.SetText(L.colPath); m_archivePreview->SetColumn(1, col);
+            col.SetText(L.colSize); m_archivePreview->SetColumn(2, col);
         }
 
         long txtAlign = L.isRTL ? wxTE_RIGHT : wxTE_LEFT;
@@ -2311,6 +2642,7 @@ private:
             if (m_choiceRecent->GetCount() > 0) m_choiceRecent->SetString(0, RecentPlaceholder());
         }
         UpdateFilesCountLabel();
+        RefreshCompressEstimateLabel();
 
         m_topBar->Layout();
         for (size_t i = 0; i < m_book->GetPageCount(); ++i) {
@@ -2322,6 +2654,7 @@ private:
         Refresh();
         Update();
     }
+
 
 
     void OnLanguageChoice(wxCommandEvent& event) {
@@ -2706,7 +3039,48 @@ private:
         FitPreviewColumns();
         UpdateExtractButtonLabel();
     }
+    static wxString FormatBytes(unsigned long long bytes) {
+        const char* units[] = { "B", "KB", "MB", "GB", "TB" };
+        int u = 0;
+        double val = static_cast<double>(bytes);
+        while (val >= 1024.0 && u < 4) {
+            val /= 1024.0;
+            ++u;
+        }
+        if (u == 0) return wxString::Format("%llu B", bytes);
+        return wxString::Format("%.2f %s", val, units[u]);
+    }
 
+    static bool HasPathTraversalRisk(const std::vector<ArchiveEntry>& entries) {
+        for (const auto& e : entries) {
+            wxString p = e.fullPath;
+            p.Replace("\\", "/");
+            if (p.StartsWith("/") || p.StartsWith("../") || p.Contains("/../") || p == ".." ||
+                (p.Length() >= 2 && p[1] == ':')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static bool IsSuspiciousZipBomb(const wxString& archivePath, const std::vector<ArchiveEntry>& entries, unsigned long long& outTotalBytes) {
+        outTotalBytes = 0;
+        for (const auto& e : entries) {
+            if (!e.directory) outTotalBytes += e.bytes;
+        }
+        wxULongLong arcSize = wxFileName::GetSize(archivePath);
+        if (arcSize == wxInvalidSize || arcSize.GetValue() == 0) return false;
+        const unsigned long long compressed = arcSize.GetValue();
+        const unsigned long long twoGB = 2ULL * 1024ULL * 1024ULL * 1024ULL;
+        return (outTotalBytes > twoGB) && ((outTotalBytes / compressed) > 100ULL);
+    }
+
+    static bool IsDangerousExecutableExt(const wxString& fileName) {
+        const wxString ext = wxFileName(fileName).GetExt().Lower();
+        return ext == "exe" || ext == "bat" || ext == "cmd" || ext == "ps1" ||
+            ext == "vbs" || ext == "js" || ext == "scr" || ext == "msi" ||
+            ext == "com" || ext == "hta" || ext == "reg" || ext == "jar";
+    }
 
     void OnPreviewItemActivated(wxListEvent& event) {
         if (!m_archivePreview) return;
@@ -2731,6 +3105,14 @@ private:
 
         if (data >= 0 && (size_t)data < m_allEntries.size()) {
             const ArchiveEntry& entry = m_allEntries[(size_t)data];
+            if (IsDangerousExecutableExt(entry.name)) {
+                int ans = wxMessageBox(
+                    wxString::Format(Tr("\xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1 \xD8\xA3\xD9\x85\xD9\x86\xD9\x8A: \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81 \"%s\" \xD9\x87\xD9\x88 \xD9\x85\xD9\x84\xD9\x81 \xD8\xAA\xD9\x86\xD9\x81\xD9\x8A\xD8\xB0\xD9\x8A \xD8\xA3\xD9\x88 \xD8\xB3\xD9\x83\xD8\xB1\xD8\xA8\xD8\xAA \xD9\x82\xD8\xAF \xD9\x8A\xD8\xB6\xD8\xB1 \xD8\xA8\xD8\xAC\xD9\x87\xD8\xA7\xD8\xB2\xD9\x83 \xD8\xA5\xD8\xB0\xD8\xA7 \xD9\x83\xD8\xA7\xD9\x86 \xD9\x85\xD9\x86 \xD9\x85\xD8\xB5\xD8\xAF\xD8\xB1 \xD8\xBA\xD9\x8A\xD8\xB1 \xD9\x85\xD9\x88\xD8\xAB\xD9\x88\xD9\x82.\n\xD9\x87\xD9\x84 \xD8\xAA\xD8\xB1\xD9\x8A\xD8\xAF \xD8\xA7\xD9\x84\xD9\x85\xD8\xAA\xD8\xA7\xD8\xA8\xD8\xB9\xD8\xA9 \xD9\x88\xD9\x81\xD8\xAA\xD8\xAD\xD9\x87\xD8\x9F",
+                        "Security Warning: \"%s\" is an executable or script file that could harm your PC if from an untrusted source.\nDo you want to continue and open it?"), entry.name),
+                    "Arkiv Security Guard", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this);
+                if (ans != wxYES) return;
+            }
+
             const wxString archive = m_txtExtFile->GetValue().Trim();
             if (archive.IsEmpty() || !wxFileExists(archive)) return;
 
@@ -2745,19 +3127,20 @@ private:
             wxString passArg = pass.IsEmpty() ? wxString(" -p\"\"") : (wxString(" -p\"") + pass + "\"");
             wxString cmd = "\"" + sevenZip + "\" e \"" + archive + "\" -o\"" + tempDir + "\" \"" + entry.fullPath + "\"" + passArg + " -y";
 
-            m_lblStatus->SetLabel(Tr("جاري فتح الملف...", "Opening file..."));
+            SetStatusMessage(Tr("\xD8\xAC\xD8\xA7\xD8\xB1\xD9\x8A \xD9\x81\xD8\xAA\xD8\xAD \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81...", "Opening file..."), true);
             wxExecute(cmd, wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE);
 
             const wxString extractedFile = tempDir + "\\" + wxFileName(entry.fullPath).GetFullName();
             if (wxFileExists(extractedFile)) {
                 wxLaunchDefaultApplication(extractedFile);
-                m_lblStatus->SetLabel(m_langs.at(m_langIdx).statusReady);
+                SetStatusMessage("", false);
             }
             else {
-                m_lblStatus->SetLabel(Tr("تعذر فتح الملف", "Failed to open file"));
+                SetStatusMessage(Tr("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD9\x81\xD8\xAA\xD8\xAD \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81", "Failed to open file"), true);
             }
         }
     }
+
 
     void OnPreviewItemSelected(wxListEvent& event) {
         UpdateExtractButtonLabel();
@@ -3005,16 +3388,98 @@ private:
         if (dlg.ShowModal() == wxID_OK) m_txtExtDir->SetValue(dlg.GetPath());
     }
 
+    void ForceRepaintInputs() {
+        CallAfter([this]() {
+#ifdef _WIN32
+            auto repaintCtrl = [](wxWindow* w) {
+                if (w && w->GetHWND()) {
+                    HWND h = (HWND)w->GetHWND();
+                    SetWindowPos(h, nullptr, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                    RedrawWindow(h, nullptr, nullptr,
+                        RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW | RDW_ALLCHILDREN);
+                }
+                };
+            repaintCtrl(m_txtCmpSrc);
+            repaintCtrl(m_txtCmpDest);
+            repaintCtrl(m_txtCmpPass);
+            repaintCtrl(m_txtSplitMB);
+            repaintCtrl(m_txtExtFile);
+            repaintCtrl(m_txtExtDir);
+            repaintCtrl(m_txtExtPass);
+#endif
+            if (m_rootPanel) {
+                m_rootPanel->Refresh(true);
+                m_rootPanel->Update();
+            }
+            });
+    }
+
     void SetCompressSource(const wxString& path) {
         m_txtCmpSrc->SetValue(path);
         const int fmt = std::max(0, m_choiceFormat ? m_choiceFormat->GetSelection() : 0);
         m_txtCmpDest->SetValue(TrimTrailingSlash(path) + SuffixForFormat(fmt));
+        ForceRepaintInputs();
     }
 
+
     void OnBrowseSource(wxCommandEvent&) {
-        wxMessageDialog ask(this, Tr("ماذا تريد أن تضغط؟", "What do you want to compress?"), "Arkiv",
-                            wxYES_NO | wxCANCEL | wxICON_QUESTION);
-        ask.SetYesNoCancelLabels(Tr("مجلد", "Folder"), Tr("ملف", "File"), Tr("إلغاء", "Cancel"));
+        const LangPack& L = m_langs[m_langIdx];
+        wxDialog ask(this, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(390, 175), wxDEFAULT_DIALOG_STYLE);
+        ask.SetLayoutDirection(wxLayout_LeftToRight);
+        ask.SetBackgroundColour(m_colBgDark);
+
+#ifdef _WIN32
+        if (HWND hwnd = (HWND)ask.GetHWND()) {
+            BOOL useDark = m_isDarkTheme ? TRUE : FALSE;
+            DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
+            COLORREF capCol = RGB(m_colBgDark.Red(), m_colBgDark.Green(), m_colBgDark.Blue());
+            DwmSetWindowAttribute(hwnd, 35, &capCol, sizeof(capCol));
+        }
+#endif
+
+        wxPanel* panel = new wxPanel(&ask);
+        panel->SetBackgroundColour(m_colBgDark);
+        if (L.isRTL) panel->SetLayoutDirection(wxLayout_RightToLeft);
+
+        wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
+
+        wxStaticText* lblQ = new wxStaticText(panel, wxID_ANY,
+            Tr("\xD9\x85\xD8\xA7\xD8\xB0\xD8\xA7 \xD8\xAA\xD8\xB1\xD9\x8A\xD8\xAF \xD8\xA3\xD9\x86 \xD8\xAA\xD8\xB6\xD8\xBA\xD8\xB7\xD8\x9F", "What do you want to compress?"),
+            wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
+        lblQ->SetForegroundColour(m_colTextWhite);
+        wxFont qFont = lblQ->GetFont();
+        qFont.SetPointSize(11);
+        qFont.SetWeight(wxFONTWEIGHT_BOLD);
+        lblQ->SetFont(qFont);
+
+        wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL);
+        FlatButton* btnFolder = CreateStyledButton(panel, wxID_YES,
+            Tr("\xD9\x85\xD8\xAC\xD9\x84\xD8\xAF", "Folder"), m_colBtnBlue, wxSize(105, 34));
+        FlatButton* btnFile = CreateStyledButton(panel, wxID_NO,
+            Tr("\xD9\x85\xD9\x84\xD9\x81", "File"), m_colBtnGray, wxSize(105, 34));
+        FlatButton* btnCancel = CreateStyledButton(panel, wxID_CANCEL,
+            Tr("\xD8\xA5\xD9\x84\xD8\xBA\xD8\xA7\xD8\xA1", "Cancel"), m_colBtnGray, wxSize(105, 34));
+
+        btnFolder->Bind(wxEVT_BUTTON, [&ask](wxCommandEvent&) { ask.EndModal(wxID_YES); });
+        btnFile->Bind(wxEVT_BUTTON, [&ask](wxCommandEvent&) { ask.EndModal(wxID_NO); });
+        btnCancel->Bind(wxEVT_BUTTON, [&ask](wxCommandEvent&) { ask.EndModal(wxID_CANCEL); });
+
+        btnRow->Add(btnFolder, 0, wxRIGHT, 8);
+        btnRow->Add(btnFile, 0, wxRIGHT, 8);
+        btnRow->Add(btnCancel, 0);
+
+        sizer->AddStretchSpacer(1);
+        sizer->Add(lblQ, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+        sizer->Add(btnRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        sizer->AddStretchSpacer(1);
+        panel->SetSizer(sizer);
+
+        wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
+        dlgSizer->Add(panel, 1, wxEXPAND);
+        ask.SetSizer(dlgSizer);
+        ask.CentreOnParent();
+
         const int choice = ask.ShowModal();
         wxString path;
         if (choice == wxID_YES) {
@@ -3026,7 +3491,9 @@ private:
             if (dlg.ShowModal() == wxID_OK) path = dlg.GetPath();
         }
         if (!path.IsEmpty()) SetCompressSource(path);
+        else ForceRepaintInputs();
     }
+
 
     void OnBrowseDestArc(wxCommandEvent&) {
         wxFileDialog dlg(this, m_langs[m_langIdx].cmpDest, "", "",
@@ -3192,8 +3659,17 @@ private:
 
         const bool launched = r.launchError == 0;
         if (launched && r.exitCode == 0) {
-            m_lblStatus->SetLabel(m_langs[m_langIdx].statusReady);
-            m_rootPanel->Layout();
+            SetStatusMessage("", false);
+#ifdef _WIN32
+            if (m_txtExtPass && !m_txtExtPass->IsEmpty()) {
+                std::wstring tmp = m_txtExtPass->GetValue().ToStdWstring();
+                SecureZeroMemory(&tmp[0], tmp.size() * sizeof(wchar_t));
+            }
+            if (m_txtCmpPass && !m_txtCmpPass->IsEmpty()) {
+                std::wstring tmp = m_txtCmpPass->GetValue().ToStdWstring();
+                SecureZeroMemory(&tmp[0], tmp.size() * sizeof(wchar_t));
+            }
+#endif
             wxMessageBox(op == Op::Test ? Tr("\xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xB3\xD9\x84\xD9\x8A\xD9\x85 \xD9\x88\xD9\x84\xD8\xA7 \xD8\xAA\xD9\x88\xD8\xAC\xD8\xAF \xD8\xA3\xD8\xAE\xD8\xB7\xD8\xA7\xD8\xA1.", "The archive is healthy. No errors were found.")
                 : Tr("\xD8\xAA\xD9\x85\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD8\xA8\xD9\x86\xD8\xAC\xD8\xA7\xD8\xAD!", "Operation completed successfully!"),
                 "Arkiv", wxICON_INFORMATION, this);
@@ -3227,8 +3703,7 @@ private:
                 }
             }
             else {
-                m_lblStatus->SetLabel(L.statusReady);
-                m_rootPanel->Layout();
+                SetStatusMessage("", false);
             }
             return;
         }
@@ -3238,16 +3713,14 @@ private:
         else detail = wxString::Format("7-Zip exit code: %lu\n\n", (unsigned long)r.exitCode) + CleanOutputTail(r.output);
 
         if (launched && r.exitCode == 1) {
-            m_lblStatus->SetLabel(Tr("\xD8\xA7\xD9\x83\xD8\xAA\xD9\x85\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD9\x85\xD8\xB9 \xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1\xD8\xA7\xD8\xAA", "Completed with warnings"));
-            m_rootPanel->Layout();
+            SetStatusMessage(Tr("\xD8\xA7\xD9\x83\xD8\xAA\xD9\x85\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD9\x85\xD8\xB9 \xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1\xD8\xA7\xD8\xAA", "Completed with warnings"), true);
             wxMessageBox(Tr("\xD8\xA7\xD9\x83\xD8\xAA\xD9\x85\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD9\x85\xD8\xB9 \xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1\xD8\xA7\xD8\xAA. \xD9\x82\xD8\xAF \xD9\x84\xD8\xA7 \xD8\xAA\xD9\x83\xD9\x88\xD9\x86 \xD8\xA8\xD8\xB9\xD8\xB6 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81\xD8\xA7\xD8\xAA \xD9\x82\xD8\xAF \xD8\xB9\xD9\x88\xD9\x84\xD8\xAC\xD8\xAA.\n",
                 "Completed with warnings. Some files may not have been processed.\n") + detail,
                 "Arkiv", wxICON_WARNING, this);
             return;
         }
 
-        m_lblStatus->SetLabel(Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9", "Operation failed"));
-        m_rootPanel->Layout();
+        SetStatusMessage(Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9", "Operation failed"), true);
         const wxString hint = isPasswordIssue
             ? Tr("\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1 \xD8\xBA\xD9\x8A\xD8\xB1 \xD8\xB5\xD8\xAD\xD9\x8A\xD8\xAD\xD8\xA9 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD9\x85\xD8\xAD\xD9\x85\xD9\x8A \xD8\xA8\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "The password is wrong, or the archive is password protected.\n")
             : Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9. \xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB1 \xD8\xA3\xD9\x88 \xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "Operation failed. Check the archive, path or password.\n");
@@ -3255,23 +3728,35 @@ private:
     }
 
 
-
-
-
-
-
     void OnStartExtract(wxCommandEvent&) {
         const wxString arc = m_txtExtFile->GetValue().Trim();
         wxString out = TrimTrailingSlash(m_txtExtDir->GetValue().Trim());
         const wxString pass = m_txtExtPass->GetValue();
         if (arc.IsEmpty() || out.IsEmpty()) {
-            wxMessageBox(Tr("يرجى تحديد ملف الأرشيف ومجلد الاستخراج.", "Please select the archive file and the destination folder."),
+            wxMessageBox(Tr("\xD9\x8A\xD8\xB1\xD8\xAC\xD9\x89 \xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAF \xD9\x85\xD9\x84\xD9\x81 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD9\x88\xD9\x85\xD8\xAC\xD9\x84\xD8\xAF \xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC.", "Please select the archive file and the destination folder."),
                 "Arkiv", wxICON_WARNING, this);
             return;
         }
         if (!wxFileExists(arc)) {
-            wxMessageBox(Tr("ملف الأرشيف المحدد غير موجود.", "The selected archive file does not exist."), "Arkiv", wxICON_ERROR, this);
+            wxMessageBox(Tr("\xD9\x85\xD9\x84\xD9\x81 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD8\xAF\xD8\xAF \xD8\xBA\xD9\x8A\xD8\xB1 \xD9\x85\xD9\x88\xD8\xAC\xD9\x88\xD8\xAF.", "The selected archive file does not exist."), "Arkiv", wxICON_ERROR, this);
             return;
+        }
+
+        if (!m_allEntries.empty()) {
+            if (HasPathTraversalRisk(m_allEntries)) {
+                wxMessageBox(Tr("\xD8\xAA\xD9\x85 \xD8\xAD\xD8\xB8\xD8\xB1 \xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC \xD9\x84\xD8\xA3\xD8\xB3\xD8\xA8\xD8\xA7\xD8\xA8 \xD8\xA3\xD9\x85\xD9\x86\xD9\x8A\xD8\xA9: \xD9\x8A\xD8\xAD\xD8\xAA\xD9\x88\xD9\x8A \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xB9\xD9\x84\xD9\x89 \xD9\x85\xD8\xB3\xD8\xA7\xD8\xB1\xD8\xA7\xD8\xAA \xD9\x85\xD8\xAE\xD8\xA7\xD8\xAF\xD8\xB9\xD8\xA9 (Zip-Slip) \xD8\xAA\xD8\xAD\xD8\xA7\xD9\x88\xD9\x84 \xD8\xA7\xD9\x84\xD9\x83\xD8\xAA\xD8\xA7\xD8\xA8\xD8\xA9 \xD8\xAE\xD8\xA7\xD8\xB1\xD8\xAC \xD9\x85\xD8\xAC\xD9\x84\xD8\xAF \xD8\xA7\xD9\x84\xD8\xAD\xD9\x81\xD8\xB8.",
+                    "Extraction blocked for security: This archive contains unsafe traversal paths (Zip-Slip) attempting to write outside the destination folder."),
+                    "Arkiv Security Guard", wxICON_ERROR, this);
+                return;
+            }
+            unsigned long long totalUnpacked = 0;
+            if (IsSuspiciousZipBomb(arc, m_allEntries, totalUnpacked)) {
+                int bombAns = wxMessageBox(
+                    wxString::Format(Tr("\xD8\xAA\xD8\xAD\xD8\xB0\xD9\x8A\xD8\xB1 \xD8\xA3\xD9\x85\xD9\x86\xD9\x8A (Zip-Bomb): \xD8\xAD\xD8\xAC\xD9\x85 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xB5\xD8\xBA\xD9\x8A\xD8\xB1 \xD8\xAC\xD8\xAF\xD8\xA7\xD9\x8B \xD9\x84\xD9\x83\xD9\x86 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD8\xAA\xD9\x88\xD9\x89 \xD8\xA7\xD9\x84\xD9\x85\xD9\x81\xD9\x83\xD9\x88\xD9\x83 \xD8\xB3\xD9\x8A\xD8\xB3\xD8\xAA\xD9\x87\xD9\x84\xD9\x83 %s \xD9\x85\xD9\x86 \xD8\xA7\xD9\x84\xD9\x82\xD8\xB1\xD8\xB5.\n\xD9\x87\xD9\x84 \xD8\xAA\xD8\xB1\xD9\x8A\xD8\xAF \xD8\xA7\xD9\x84\xD9\x85\xD8\xAA\xD8\xA7\xD8\xA8\xD8\xB9\xD8\xA9 \xD8\xB1\xD8\xBA\xD9\x85 \xD8\xB0\xD9\x84\xD9\x83\xD8\x9F",
+                        "Security Warning (Zip-Bomb): This small archive will expand to %s on disk.\nDo you want to proceed anyway?"), FormatBytes(totalUnpacked)),
+                    "Arkiv Security Guard", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this);
+                if (bombAns != wxYES) return;
+            }
         }
 
         // جمع العناصر المحددة في قائمة المعاينة (إن وُجدت)
@@ -3291,7 +3776,7 @@ private:
             }
         }
 
-        // تجنب تصادم اسم مجلد الاستخراج مع ملف موجود بنفس الاسم (مثل اختيار ملف نصي غير مضغوط)
+        // تجنب تصادم اسم مجلد الاستخراج مع ملف موجود بنفس الاسم
         while (wxFileExists(out)) {
             out += "_extracted";
         }
@@ -3302,7 +3787,7 @@ private:
         {
             wxLogNull suppressSysError;
             if (!wxDirExists(out) && !wxFileName::Mkdir(out, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL)) {
-                wxMessageBox(Tr("تعذر إنشاء مجلد الاستخراج المحدد.", "Could not create the destination folder."), "Arkiv", wxICON_ERROR, this);
+                wxMessageBox(Tr("\xD8\xAA\xD8\xB9\xD8\xB0\xD8\xB1 \xD8\xA5\xD9\x86\xD8\xB4\xD8\xA7\xD8\xA1 \xD9\x85\xD8\xAC\xD9\x84\xD8\xAF \xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD8\xAF\xD8\xAF.", "Could not create the destination folder."), "Arkiv", wxICON_ERROR, this);
                 return;
             }
         }
@@ -3314,6 +3799,7 @@ private:
         }
         Run7zCommand(Op::Extract, args, out);
     }
+
 
 
 

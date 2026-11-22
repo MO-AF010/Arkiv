@@ -1,41 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4" xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5" xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap10 desktop4 desktop5 com rescap">
-  <Identity Name="Arkiva.ShellExtension" Publisher="CN=Arkiva" Version="1.0.0.0" ProcessorArchitecture="x64" />
-  <Properties>
-    <DisplayName>Arkiv</DisplayName>
-    <PublisherDisplayName>Arkiv</PublisherDisplayName>
-    <Logo>Assets\png\arkiv-256.png</Logo>
-    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
-  </Properties>
-  <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
-  </Dependencies>
-  <Capabilities>
-    <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
-  </Capabilities>
-  <Applications>
-    <Application Id="ArkivApp" Executable="Arkiv.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
-      <uap:VisualElements DisplayName="Arkiv" Description="Arkiv Archive Manager" BackgroundColor="transparent" Square150x150Logo="Assets\png\arkiv-256.png" Square44x44Logo="Assets\png\arkiv-48.png" AppListEntry="none" />
-      <Extensions>
-        <desktop4:Extension Category="windows.fileExplorerContextMenus">
-          <desktop4:FileExplorerContextMenus>
-            <desktop5:ItemType Type="*">
-              <desktop5:Verb Id="ArkivMenu" Clsid="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type="Directory">
-              <desktop5:Verb Id="ArkivDirMenu" Clsid="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" />
-            </desktop5:ItemType>
-          </desktop4:FileExplorerContextMenus>
-        </desktop4:Extension>
-        <com:Extension Category="windows.comServer">
-          <com:ComServer>
-            <com:SurrogateServer AppId="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" DisplayName="Arkiv Shell Extension">
-              <com:Class Id="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" Path="ArkivShell.dll" ThreadingModel="STA" />
-            </com:SurrogateServer>
-          </com:ComServer>
-        </com:Extension>
-      </Extensions>
-    </Application>
-  </Applications>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+         xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+         xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap10 desktop4 desktop5 com rescap">
+
+
+
+	<Properties>
+		<DisplayName>Arkiv</DisplayName>
+		<PublisherDisplayName>MO-AF Al-Ammari</PublisherDisplayName>
+		<Logo>Assets\png\arkiv-256.png</Logo>
+		<uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+	</Properties>
+
+	<Dependencies>
+		<TargetDeviceFamily Name="Windows.Desktop"
+							MinVersion="10.0.19041.0"
+							MaxVersionTested="10.0.26100.0" />
+	</Dependencies>
+
+	<Capabilities>
+		<rescap:Capability Name="runFullTrust" />
+		<rescap:Capability Name="unvirtualizedResources" />
+	</Capabilities>
+
+	<Applications>
+		<Application Id="ArkivApp"
+					 Executable="Arkiv.exe"
+					 uap10:TrustLevel="mediumIL"
+					 uap10:RuntimeBehavior="win32App">
+			<uap:VisualElements DisplayName="Arkiv"
+								Description="Arkiv Archive Manager"
+								BackgroundColor="transparent"
+								Square150x150Logo="Assets\png\arkiv-256.png"
+								Square44x44Logo="Assets\png\arkiv-48.png"
+								AppListEntry="none" />
+
+			<Extensions>
+				<desktop4:Extension Category="windows.fileExplorerContextMenus">
+					<desktop4:FileExplorerContextMenus>
+						<desktop5:ItemType Type="*">
+							<desktop5:Verb Id="ArkivMenu" Clsid="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" />
+						</desktop5:ItemType>
+						<desktop5:ItemType Type="Directory">
+							<desktop5:Verb Id="ArkivDirMenu" Clsid="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" />
+						</desktop5:ItemType>
+						<desktop5:ItemType Type="Directory\Background">
+							<desktop5:Verb Id="ArkivDirBgMenu" Clsid="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab" />
+						</desktop5:ItemType>
+					</desktop4:FileExplorerContextMenus>
+				</desktop4:Extension>
+
+				<com:Extension Category="windows.comServer">
+					<com:ComServer>
+						<com:SurrogateServer AppId="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab"
+											 DisplayName="Arkiv Shell Extension">
+							<com:Class Id="8a4e91c2-3b7d-4f1a-9c52-718e44d019ab"
+									   Path="ArkivShell.dll"
+									   ThreadingModel="STA" />
+						</com:SurrogateServer>
+					</com:ComServer>
+				</com:Extension>
+			</Extensions>
+		</Application>
+	</Applications>
 </Package>

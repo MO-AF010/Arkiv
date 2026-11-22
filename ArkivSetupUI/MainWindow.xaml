@@ -1,0 +1,350 @@
+﻿<Window x:Class="ArkivSetupUI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Arkiv Setup"
+        Icon="/arkiv-256.png"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanMinimize"
+        Background="{DynamicResource WindowBgBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+	<Window.Resources>
+		<SolidColorBrush x:Key="WindowBgBrush" Color="#E9ECF8"/>
+		<SolidColorBrush x:Key="BarBgBrush" Color="#F1F3FB"/>
+		<SolidColorBrush x:Key="BarBorderBrush" Color="#B5C0D7"/>
+		<SolidColorBrush x:Key="PrimaryTextBrush" Color="#091532"/>
+		<SolidColorBrush x:Key="SecondaryTextBrush" Color="#1E293B"/>
+		<SolidColorBrush x:Key="ComboBgBrush" Color="#F4F5FE"/>
+		<SolidColorBrush x:Key="ComboBorderBrush" Color="#B5C0D7"/>
+		<SolidColorBrush x:Key="PopupBgBrush" Color="#FFFFFF"/>
+		<SolidColorBrush x:Key="CancelBorderBrush" Color="#B5C0D7"/>
+		<LinearGradientBrush x:Key="CancelBgBrush" StartPoint="0,0" EndPoint="0,1">
+			<GradientStop Color="#F0F2FC" Offset="0"/>
+			<GradientStop Color="#E6E9F7" Offset="1"/>
+		</LinearGradientBrush>
+
+		<!-- Rounded language ComboBox -->
+		<Style x:Key="ModernLangCombo" TargetType="ComboBox">
+			<Setter Property="Height" Value="28"/>
+			<Setter Property="FontSize" Value="14"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="ItemContainerStyle">
+				<Setter.Value>
+					<Style TargetType="ComboBoxItem">
+						<Setter Property="Padding" Value="10,5"/>
+						<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+						<Setter Property="Background" Value="Transparent"/>
+						<Style.Triggers>
+							<Trigger Property="IsHighlighted" Value="True">
+								<Setter Property="Background" Value="#2563EB"/>
+								<Setter Property="Foreground" Value="White"/>
+							</Trigger>
+						</Style.Triggers>
+					</Style>
+				</Setter.Value>
+			</Setter>
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="ComboBox">
+						<Grid>
+							<ToggleButton Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+								<ToggleButton.Template>
+									<ControlTemplate TargetType="ToggleButton">
+										<Border x:Name="ComboBorder"
+                                                Background="{DynamicResource ComboBgBrush}"
+                                                BorderBrush="{DynamicResource ComboBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6">
+											<Grid Margin="10,0">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="*"/>
+													<ColumnDefinition Width="Auto"/>
+												</Grid.ColumnDefinitions>
+												<Path Grid.Column="1" Data="M 0,0 L 4,4 L 8,0"
+                                                      Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.5"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                      VerticalAlignment="Center"/>
+											</Grid>
+										</Border>
+										<ControlTemplate.Triggers>
+											<Trigger Property="IsMouseOver" Value="True">
+												<Setter TargetName="ComboBorder" Property="BorderBrush" Value="#2563EB"/>
+											</Trigger>
+										</ControlTemplate.Triggers>
+									</ControlTemplate>
+								</ToggleButton.Template>
+							</ToggleButton>
+
+							<StackPanel Orientation="Horizontal" IsHitTestVisible="False"
+                                        VerticalAlignment="Center" HorizontalAlignment="Left" Margin="10,0,28,0">
+								<Viewbox Width="17" Height="17" Margin="0,0,8,0" VerticalAlignment="Center">
+									<Canvas Width="24" Height="24">
+										<Ellipse Width="20" Height="20" Canvas.Left="2" Canvas.Top="2"
+                                                 Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.7" Fill="Transparent"/>
+										<Path Data="M 12,2 C 15.2,5.5 15.2,18.5 12,22 C 8.8,18.5 8.8,5.5 12,2 Z"
+                                              Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.5" Fill="Transparent"/>
+										<Line X1="2.5" Y1="9" X2="21.5" Y2="9" Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.4"/>
+										<Line X1="2.5" Y1="15" X2="21.5" Y2="15" Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.4"/>
+									</Canvas>
+								</Viewbox>
+								<ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  VerticalAlignment="Center"/>
+							</StackPanel>
+
+							<Popup Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+								<Border Margin="0,4,0,0" MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="220" Background="{DynamicResource PopupBgBrush}"
+                                        BorderBrush="{DynamicResource ComboBorderBrush}" BorderThickness="1" CornerRadius="6">
+									<Border.Effect>
+										<DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.22"/>
+									</Border.Effect>
+									<ScrollViewer Margin="3" SnapsToDevicePixels="True">
+										<StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+									</ScrollViewer>
+								</Border>
+							</Popup>
+						</Grid>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<!-- Secondary (Cancel) button : 107 x 34 -->
+		<Style x:Key="SecondaryBtn" TargetType="Button">
+			<Setter Property="Width" Value="107"/>
+			<Setter Property="Height" Value="34"/>
+			<Setter Property="FontSize" Value="14"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Button">
+						<Border x:Name="Bd" CornerRadius="7"
+                                Background="{DynamicResource CancelBgBrush}"
+                                BorderBrush="{DynamicResource CancelBorderBrush}"
+                                BorderThickness="1">
+							<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+						</Border>
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/>
+								<Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
+							</Trigger>
+							<Trigger Property="IsPressed" Value="True">
+								<Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<!-- Primary (Install) button : 136 x 34 -->
+		<Style x:Key="PrimaryInstallBtn" TargetType="Button">
+			<Setter Property="Width" Value="136"/>
+			<Setter Property="Height" Value="34"/>
+			<Setter Property="FontSize" Value="14"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Button">
+						<Border x:Name="Bd" CornerRadius="7" BorderBrush="#1B38B8" BorderThickness="1">
+							<Border.Background>
+								<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+									<GradientStop Color="#316EFC" Offset="0"/>
+									<GradientStop Color="#2D63F3" Offset="0.5"/>
+									<GradientStop Color="#1C2EBB" Offset="1"/>
+								</LinearGradientBrush>
+							</Border.Background>
+							<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+						</Border>
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
+							</Trigger>
+							<Trigger Property="IsPressed" Value="True">
+								<Setter TargetName="Bd" Property="Opacity" Value="0.80"/>
+							</Trigger>
+							<Trigger Property="IsEnabled" Value="False">
+								<Setter TargetName="Bd" Property="Opacity" Value="0.55"/>
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+	</Window.Resources>
+
+	<Grid Width="593" Height="350">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="292"/>
+			<RowDefinition Height="58"/>
+		</Grid.RowDefinitions>
+
+		<!-- Main area (593 x 292) -->
+		<Grid Grid.Row="0" ClipToBounds="True">
+			<Canvas Width="593" Height="292">
+
+				<!-- Right side: silky gradient base -->
+				<Rectangle Width="593" Height="292">
+					<Rectangle.Fill>
+						<LinearGradientBrush StartPoint="0.35,0" EndPoint="1,1">
+							<GradientStop x:Name="GsRight1" Color="#E4E8F6" Offset="0"/>
+							<GradientStop x:Name="GsRight2" Color="#F8F9FE" Offset="0.48"/>
+							<GradientStop x:Name="GsRight3" Color="#E6E9F7" Offset="1"/>
+						</LinearGradientBrush>
+					</Rectangle.Fill>
+				</Rectangle>
+
+				<!-- Soft light ribbons on the right -->
+				<Path Data="M 238,0 C 319,94 427,176 593,142 L 593,292 L 216,292 Z" Opacity="0.55">
+					<Path.Fill>
+						<LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+							<GradientStop x:Name="GsRib1A" Color="#FFFFFF" Offset="0"/>
+							<GradientStop x:Name="GsRib1B" Color="#D3DBF1" Offset="1"/>
+						</LinearGradientBrush>
+					</Path.Fill>
+				</Path>
+				<Path Data="M 252,56 C 359,129 476,82 593,26 L 593,125 C 463,163 346,198 229,142 Z" Opacity="0.42">
+					<Path.Fill>
+						<LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+							<GradientStop x:Name="GsRib2A" Color="#CFD8F0" Offset="0"/>
+							<GradientStop x:Name="GsRib2B" Color="#FFFFFF" Offset="1"/>
+						</LinearGradientBrush>
+					</Path.Fill>
+				</Path>
+
+				<!-- Left deep-blue panel: edge runs (312,0) -> (175,292) -->
+				<Path Data="M 0,0 L 312,0 C 270,75 222,185 175,292 L 0,292 Z">
+					<Path.Fill>
+						<LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+							<GradientStop Color="#020B24" Offset="0"/>
+							<GradientStop Color="#061E54" Offset="0.52"/>
+							<GradientStop Color="#0F42A8" Offset="1"/>
+						</LinearGradientBrush>
+					</Path.Fill>
+				</Path>
+
+				<!-- Translucent blue swirl behind the icon -->
+				<Path Data="M 0,30 C 94,-9 189,30 229,112 C 256,168 171,236 0,271 Z" Opacity="0.55">
+					<Path.Fill>
+						<LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+							<GradientStop Color="#1E74EB" Offset="0"/>
+							<GradientStop Color="#031033" Offset="1"/>
+						</LinearGradientBrush>
+					</Path.Fill>
+				</Path>
+
+				<!-- Lower cyan-blue wave + glow flare -->
+				<Path Data="M 0,213 C 81,185 140,250 214,199 L 175,292 L 0,292 Z" Opacity="0.82">
+					<Path.Fill>
+						<LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+							<GradientStop Color="#1D84E8" Offset="0"/>
+							<GradientStop Color="#07399C" Offset="1"/>
+						</LinearGradientBrush>
+					</Path.Fill>
+				</Path>
+				<Path Data="M 0,217 C 85,188 140,248 214,199"
+                      Stroke="#7DD3FC" StrokeThickness="3" Opacity="0.9" Fill="Transparent">
+					<Path.Effect>
+						<BlurEffect Radius="4"/>
+					</Path.Effect>
+				</Path>
+				<Ellipse Width="84" Height="18" Canvas.Left="86" Canvas.Top="187" Opacity="0.95">
+					<Ellipse.Fill>
+						<RadialGradientBrush>
+							<GradientStop Color="#FFFFFF" Offset="0"/>
+							<GradientStop Color="#7DD3FC" Offset="0.4"/>
+							<GradientStop Color="#0038BDF8" Offset="1"/>
+						</RadialGradientBrush>
+					</Ellipse.Fill>
+				</Ellipse>
+
+				<!-- Glowing cyan rim -->
+				<Path Data="M 312,0 C 270,75 222,185 175,292"
+                      Stroke="#38BDF8" StrokeThickness="6" Opacity="0.85" Fill="Transparent">
+					<Path.Effect>
+						<BlurEffect Radius="6"/>
+					</Path.Effect>
+				</Path>
+				<Path Data="M 312,0 C 270,75 222,185 175,292"
+                      Stroke="#E0F2FE" StrokeThickness="2" Fill="Transparent"/>
+			</Canvas>
+
+			<!-- App icon : 130 x 130 at (62,54) -->
+			<Image Source="/arkiv-256.png" Width="130" Height="130"
+                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="62,54,0,0">
+				<Image.Effect>
+					<DropShadowEffect BlurRadius="18" ShadowDepth="5" Color="#010818" Opacity="0.65"/>
+				</Image.Effect>
+			</Image>
+
+			<!-- Right content (x 282 -> 568) -->
+			<StackPanel x:Name="ContentPanel" Width="286"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="282,28,0,0">
+
+				<StackPanel Orientation="Horizontal" HorizontalAlignment="Center" FlowDirection="LeftToRight">
+					<TextBlock Text="Arkiv" FontSize="60" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+					<TextBlock Text="v1.2.0" FontSize="26" FontWeight="Bold" Foreground="#1E78FF"
+                               VerticalAlignment="Bottom" Margin="14,0,0,8.5"/>
+				</StackPanel>
+
+				<TextBlock x:Name="TxtDesc" TextWrapping="Wrap" TextAlignment="Center"
+                           FontSize="15" LineHeight="24" LineStackingStrategy="BlockLineHeight"
+                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,8,0,0"/>
+
+				<TextBlock x:Name="TxtLangLabel" FontSize="14" FontWeight="SemiBold"
+                           HorizontalAlignment="Left"
+                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="3,24,3,4"/>
+
+				<ComboBox x:Name="CmbLang" Style="{StaticResource ModernLangCombo}"
+                          Width="170" HorizontalAlignment="Center"
+                          SelectionChanged="CmbLang_SelectionChanged"/>
+
+				<ProgressBar x:Name="PrgInstall" Width="170" Height="6" Margin="0,12,0,0"
+                             Visibility="Collapsed" IsIndeterminate="True" Foreground="#1E78FF"/>
+				<TextBlock x:Name="TxtStatus" TextAlignment="Center" FontSize="12" FontWeight="SemiBold"
+                           Foreground="#1E78FF" Margin="0,5,0,0" Visibility="Collapsed"/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Bottom bar (58) -->
+		<Border Grid.Row="1" Background="{DynamicResource BarBgBrush}"
+                BorderBrush="{DynamicResource BarBorderBrush}" BorderThickness="0,1,0,0">
+			<StackPanel x:Name="BottomButtonsPanel" Orientation="Horizontal" FlowDirection="LeftToRight"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0">
+				<Button x:Name="BtnCancel" Style="{StaticResource SecondaryBtn}"
+                        Margin="0,0,16,0" Click="BtnClose_Click" Content="Cancel"/>
+				<Button x:Name="BtnInstall" Style="{StaticResource PrimaryInstallBtn}"
+                        Click="BtnInstall_Click">
+					<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+						<Viewbox Width="15" Height="17" Margin="0,0,9,0" VerticalAlignment="Center">
+							<Canvas Width="24" Height="26">
+								<Path Data="M12,1 L3,5 V12 C3,18.2 6.8,23.5 12,25 C17.2,23.5 21,18.2 21,12 V5 L12,1 Z"
+                                      Fill="#FFFFFF" Stroke="#0A3A96" StrokeThickness="1.2"/>
+								<Path Data="M12,2.5 L4.5,5.8 V12 H12 Z" Fill="#3B82F6"/>
+								<Path Data="M12,2.5 L19.5,5.8 V12 H12 Z" Fill="#FACC15"/>
+								<Path Data="M4.5,12 C4.5,17.2 7.7,21.7 12,23.2 V12 H4.5 Z" Fill="#FACC15"/>
+								<Path Data="M19.5,12 C19.5,17.2 16.3,21.7 12,23.2 V12 H19.5 Z" Fill="#2563EB"/>
+							</Canvas>
+						</Viewbox>
+						<TextBlock x:Name="TxtInstallBtn" Text="Install Now" VerticalAlignment="Center"/>
+					</StackPanel>
+				</Button>
+			</StackPanel>
+		</Border>
+	</Grid>
+</Window>

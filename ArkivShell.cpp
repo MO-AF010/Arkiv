@@ -53,11 +53,12 @@ static int GetLanguageIndex() {
     HANDLE hFile = CreateFileW(cfgPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile != INVALID_HANDLE_VALUE) {
-        char ch = '0';
+        char buf[16]{};
         DWORD read = 0;
         int idx = 0;
-        if (ReadFile(hFile, &ch, 1, &read, nullptr) && read == 1 && ch >= '0' && ch <= '7') {
-            idx = ch - '0';
+        if (ReadFile(hFile, buf, 15, &read, nullptr) && read > 0) {
+            int parsed = atoi(buf);
+            if (parsed >= 0 && parsed <= 13) idx = parsed;
         }
         CloseHandle(hFile);
         return idx;
@@ -65,10 +66,11 @@ static int GetLanguageIndex() {
 
     DWORD regVal = 0, sz = sizeof(regVal);
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Arkiv", L"LangIndex", RRF_RT_REG_DWORD, nullptr, &regVal, &sz) == ERROR_SUCCESS) {
-        if (regVal <= 7) return (int)regVal;
+        if (regVal <= 13) return (int)regVal;
     }
     return 0;
 }
+
 
 static bool GetItemPath(IShellItemArray* items, DWORD index, std::wstring& out) {
     if (!items) return false;
@@ -129,72 +131,108 @@ public:
 
     IFACEMETHODIMP GetTitle(IShellItemArray* items, LPWSTR* ppszName) override {
         int idx = GetLanguageIndex();
-        if (idx < 0 || idx > 7) idx = 0;
+        if (idx < 0 || idx > 13) idx = 0;
 
-        static const wchar_t* kOpen[8] = {
-            L"فتح الأرشيف",
+        static const wchar_t* kOpen[14] = {
+            L"\u0641\u062A\u062D \u0627\u0644\u0623\u0631\u0634\u064A\u0641",
             L"Open archive",
             L"Ouvrir l'archive",
             L"Abrir archivo",
-            L"Archiv öffnen",
-            L"Arşivi aç",
-            L"Открыть архив",
-            L"打开压缩包"
+            L"Archiv \u00F6ffnen",
+            L"Ar\u015Fivi a\u00E7",
+            L"\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0430\u0440\u0445\u0438\u0432",
+            L"\u6253\u5F00\u538B\u7F29\u5305",
+            L"Abrir arquivo",
+            L"Apri archivio",
+            L"\u30A2\u30FC\u30AB\u30A4\u30D6\u3092\u958B\u304F",
+            L"\uC544\uCE74\uC774\uBE0C \uC5F4\uAE30",
+            L"\u0906\u0930\u094D\u0915\u093E\u0907\u0935 \u0916\u094B\u0932\u0947\u0902",
+            L"Buka arsip"
         };
 
-        static const wchar_t* kExtractHere[8] = {
-            L"استخراج هنا",
+        static const wchar_t* kExtractHere[14] = {
+            L"\u0627\u0633\u062A\u062E\u0631\u0627\u062C \u0647\u0646\u0627",
             L"Extract here",
             L"Extraire ici",
-            L"Extraer aquí",
+            L"Extraer aqu\u00ED",
             L"Hier entpacken",
-            L"Buraya çıkart",
-            L"Извлечь сюда",
-            L"解压到当前文件夹"
+            L"Buraya \u00E7\u0131kart",
+            L"\u0418\u0437\u0432\u043B\u0435\u0447\u044C \u0441\u044E\u0434\u0430",
+            L"\u89E3\u538B\u5230\u5F53\u524D\u6587\u4EF6\u5939",
+            L"Extrair aqui",
+            L"Estrai qui",
+            L"\u3053\u3053\u306B\u5C55\u958B",
+            L"\uC5EC\uAE30\uC5D0 \uC555\uCD95 \uD480\uAE30",
+            L"\u092F\u0939\u093E\u0901 \u0928\u093F\u0915\u093E\u0932\u0947\u0902",
+            L"Ekstrak di sini"
         };
 
-        static const wchar_t* kExtractToPrefix[8] = {
-            L"استخراج إلى \"",
+        static const wchar_t* kExtractToPrefix[14] = {
+            L"\u0627\u0633\u062A\u062E\u0631\u0627\u062C \u0625\u0644\u0649 \"",
             L"Extract to \"",
             L"Extraire vers \"",
             L"Extraer en \"",
             L"Entpacken nach \"",
-            L"Şuraya çıkart: \"",
-            L"Извлечь в \"",
-            L"解压到 \""
+            L"\u015Euraya \u00E7\u0131kart: \"",
+            L"\u0418\u0437\u0432\u043B\u0435\u0447\u044C \u0432 \"",
+            L"\u89E3\u538B\u5230 \"",
+            L"Extrair para \"",
+            L"Estrai in \"",
+            L"\u5C55\u958B\u5148: \"",
+            L"\uC555\uCD95 \uD480\uAE30: \"",
+            L"\u092F\u0939\u093E\u0901 \u0928\u093F\u0915\u093E\u0932\u0947\u0902: \"",
+            L"Ekstrak ke \""
         };
 
-        static const wchar_t* kExtractSeparate[8] = {
-            L"استخراج إلى مجلدات منفصلة",
+        static const wchar_t* kExtractSeparate[14] = {
+            L"\u0627\u0633\u062A\u062E\u0631\u0627\u062C \u0625\u0644\u0649 \u0645\u062C\u0644\u062F\u0627\u062A \u0645\u0646\u0641\u0635\u0644\u0629",
             L"Extract to separate folders",
-            L"Extraire vers des dossiers séparés",
+            L"Extraire vers des dossiers s\u00E9par\u00E9s",
             L"Extraer en carpetas separadas",
             L"In getrennte Ordner entpacken",
-            L"Ayrı klasörlere çıkart",
-            L"Извлечь в отдельные папки",
-            L"解压到单独文件夹"
+            L"Ayr\u0131 klas\u00F6rlere \u00E7\u0131kart",
+            L"\u0418\u0437\u0432\u043B\u0435\u0447\u044C \u0432 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u0435 \u043F\u0430\u043F\u043A\u0438",
+            L"\u89E3\u538B\u5230\u5355\u72EC\u6587\u4EF6\u5939",
+            L"Extrair para pastas separadas",
+            L"Estrai in cartelle separate",
+            L"\u5225\u3005\u306E\u30D5\u30A9\u30EB\u30C0\u306B\u5C55\u958B",
+            L"\uAC1C\uBCC4 \uD3F4\uB354\uC5D0 \uC555\uCD95 \uD480\uAE30",
+            L"\u0905\u0932\u0917 \u092B\u093C\u094B\u0932\u094D\u0921\u0930 \u092E\u0947\u0902 \u0928\u093F\u0915\u093E\u0932\u0947\u0902",
+            L"Ekstrak ke folder terpisah"
         };
 
-        static const wchar_t* kAdd[8] = {
-            L"إضافة إلى الأرشيف...",
+        static const wchar_t* kAdd[14] = {
+            L"\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0627\u0644\u0623\u0631\u0634\u064A\u0641...",
             L"Add to archive...",
-            L"Ajouter à l'archive...",
-            L"Añadir al archivo...",
-            L"Zum Archiv hinzufügen...",
-            L"Arşive ekle...",
-            L"Добавить в архив...",
-            L"添加到压缩包..."
+            L"Ajouter \u00E0 l'archive...",
+            L"A\u00F1adir al archivo...",
+            L"Zum Archiv hinzuf\u00FCgen...",
+            L"Ar\u015Five ekle...",
+            L"\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 \u0430\u0440\u0445\u0438\u0432...",
+            L"\u6DFB\u52A0\u5230\u538B\u7F29\u5305...",
+            L"Adicionar ao arquivo...",
+            L"Aggiungi all'archivio...",
+            L"\u30A2\u30FC\u30AB\u30A4\u30D6\u306B\u8FFD\u52A0...",
+            L"\uC544\uCE74\uC774\uBE0C\uC5D0 \uCD94\uAC00...",
+            L"\u0906\u0930\u094D\u0915\u093E\u0907\u0935 \u092E\u0947\u0902 \u091C\u094B\u0921\u093C\u0947\u0902...",
+            L"Tambahkan ke arsip..."
         };
 
-        static const wchar_t* kQuickCompress[8] = {
-            L"ضغط سريع (.7z)",
+        static const wchar_t* kQuickCompress[14] = {
+            L"\u0636\u063A\u0637 \u0633\u0631\u064A\u0639 (.7z)",
             L"Quick compress (.7z)",
             L"Compression rapide (.7z)",
-            L"Compresión rápida (.7z)",
+            L"Compresi\u00F3n r\u00E1pida (.7z)",
             L"Schnellkomprimierung (.7z)",
-            L"Hızlı sıkıştır (.7z)",
-            L"Быстрое сжатие (.7z)",
-            L"快速压缩 (.7z)"
+            L"H\u0131zl\u0131 s\u0131k\u0131\u015Ft\u0131r (.7z)",
+            L"\u0411\u044B\u0441\u0442\u0440\u043E\u0435 \u0441\u0436\u0430\u0442\u0438\u0435 (.7z)",
+            L"\u5FEB\u901F\u538B\u7F29 (.7z)",
+            L"Compacta\u00E7\u00E3o r\u00E1pida (.7z)",
+            L"Compressione rapida (.7z)",
+            L"\u30AF\u30A4\u30C3\u30AF\u5727\u7E2E (.7z)",
+            L"\uBE60\uB978 \uC555\uCD95 (.7z)",
+            L"\u0924\u094D\u0935\u0930\u093F\u0924 \u0938\u0902\u0915\u0941\u091A\u0928 (.7z)",
+            L"Kompres cepat (.7z)"
         };
 
         std::wstring title;
@@ -226,6 +264,7 @@ public:
         }
         return SHStrDupW(title.c_str(), ppszName);
     }
+
 
     IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* ppszIcon) override {
         const std::wstring ico = GetExeDirectory() + L"\\Arkiv.exe,0";

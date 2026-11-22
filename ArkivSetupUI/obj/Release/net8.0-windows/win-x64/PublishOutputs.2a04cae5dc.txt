@@ -1,0 +1,2 @@
+C:\Users\M_A\source\repos\Arkiv\installer\wpf-updated\ArkivSetup.pdb
+C:\Users\M_A\source\repos\Arkiv\installer\wpf-updated\ArkivSetup.exe
