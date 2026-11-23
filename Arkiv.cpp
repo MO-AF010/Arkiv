@@ -3749,6 +3749,62 @@ private:
         wxMessageBox(hint + detail, "Arkiv", wxICON_ERROR, this);
     }
 
+    wxString ResolveSmartExtractDir(const wxString& arcPath, const wxString& chosenOut) const {
+        if (m_allEntries.empty()) return chosenOut;
+
+        std::vector<wxString> topRoots;
+        bool singleRootIsDir = false;
+
+        for (const auto& entry : m_allEntries) {
+            wxString clean = entry.fullPath;
+            clean.Replace("\\", "/");
+            while (clean.StartsWith("/")) clean = clean.Mid(1);
+            while (clean.EndsWith("/")) clean.RemoveLast();
+            if (clean.IsEmpty()) continue;
+
+            int slashPos = clean.Find('/');
+            wxString rootName = (slashPos == wxNOT_FOUND) ? clean : clean.Left(slashPos);
+            bool isDirItem = (slashPos != wxNOT_FOUND) || entry.directory;
+
+            bool exists = false;
+            for (const auto& r : topRoots) {
+                if (r.CmpNoCase(rootName) == 0) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) {
+                topRoots.push_back(rootName);
+                singleRootIsDir = isDirItem;
+                if (topRoots.size() > 1) break;
+            }
+            else if (isDirItem) {
+                singleRootIsDir = true;
+            }
+        }
+
+        const wxString lastFolderName = wxFileName(chosenOut).GetFullName();
+
+        // الحالة 1: مجلد رئيسي واحد فقط داخل الأرشيف -> منع تكرار المجلد (Folder/Folder)
+        if (topRoots.size() == 1 && singleRootIsDir && !lastFolderName.IsEmpty()) {
+            if (lastFolderName.CmpNoCase(topRoots[0]) == 0) {
+                const wxString parentPath = TrimTrailingSlash(wxFileName(chosenOut).GetPath());
+                if (!parentPath.IsEmpty() && wxDirExists(parentPath)) {
+                    return parentPath;
+                }
+            }
+        }
+        // الحالة 2: ملفات/مجلدات متعددة متفرقة في الجذر -> وضعها في مجلد باسم الأرشيف
+        else if (topRoots.size() > 1) {
+            const wxString arcBaseName = wxFileName(arcPath).GetName();
+            if (!arcBaseName.IsEmpty() && lastFolderName.CmpNoCase(arcBaseName) != 0) {
+                return chosenOut + wxFILE_SEP_PATH + arcBaseName;
+            }
+        }
+
+        return chosenOut;
+    }
+
 
     void OnStartExtract(wxCommandEvent&) {
         const wxString arc = m_txtExtFile->GetValue().Trim();
@@ -3796,6 +3852,9 @@ private:
                     selectedTargets.Add(m_allEntries[static_cast<size_t>(data)].fullPath);
                 }
             }
+        }
+        if (selectedTargets.IsEmpty()) {
+            out = ResolveSmartExtractDir(arc, out);
         }
 
         // تجنب تصادم اسم مجلد الاستخراج مع ملف موجود بنفس الاسم
