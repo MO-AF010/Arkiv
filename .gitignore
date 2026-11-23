@@ -14,3 +14,7 @@ Arkiv.ShellExtension/package/
 *.user
 *.pdb
 *.obj
+
+**/bin/
+**/obj/
+installer/
