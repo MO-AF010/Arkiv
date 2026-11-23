@@ -3103,6 +3103,43 @@ private:
             ext == "vbs" || ext == "js" || ext == "scr" || ext == "msi" ||
             ext == "com" || ext == "hta" || ext == "reg" || ext == "jar";
     }
+    static wxArrayString FindMasqueradedMalwareFiles(const std::vector<ArchiveEntry>& entries) {
+        wxArrayString threats;
+        const wxArrayString decoyExts = {
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+            "txt", "rtf", "jpg", "jpeg", "png", "gif", "mp3", "mp4", "zip", "rar"
+        };
+
+        for (const auto& e : entries) {
+            if (e.directory) continue;
+            const wxString name = wxFileName(e.fullPath).GetFullName();
+            if (name.IsEmpty()) continue;
+
+            // 1. كشف رموز عكس اتجاه النص الخفية (Unicode RTLO U+202E / LRO U+202D)
+            bool hasBidiOverride = false;
+            for (wxUniChar ch : name) {
+                unsigned int code = ch.GetValue();
+                if (code == 0x202E || code == 0x202D || code == 0x2066 || code == 0x2067) {
+                    hasBidiOverride = true;
+                    break;
+                }
+            }
+            if (hasBidiOverride) {
+                threats.Add(e.fullPath + " [Hidden Unicode RTLO Spoof]");
+                continue;
+            }
+
+            // 2. كشف الامتداد المزدوج المخادع (مثل invoice.pdf.exe أو photo.jpg.scr)
+            if (IsDangerousExecutableExt(name)) {
+                const wxString stem = wxFileName(name).GetName(); // الاسم قبل الامتداد التنفيذي
+                const wxString innerExt = wxFileName(stem).GetExt().Lower();
+                if (!innerExt.IsEmpty() && decoyExts.Index(innerExt) != wxNOT_FOUND) {
+                    threats.Add(e.fullPath);
+                }
+            }
+        }
+        return threats;
+    }
 
     void OnPreviewItemActivated(wxListEvent& event) {
         if (!m_archivePreview) return;
@@ -3835,6 +3872,27 @@ private:
                     "Arkiv Security Guard", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this);
                 if (bombAns != wxYES) return;
             }
+            wxArrayString masqueraded = FindMasqueradedMalwareFiles(m_allEntries);
+            if (!masqueraded.IsEmpty()) {
+                wxString sampleList;
+                const size_t showCount = std::min<size_t>(masqueraded.size(), 5);
+                for (size_t i = 0; i < showCount; ++i) {
+                    sampleList += "\n - " + masqueraded[i];
+                }
+                if (masqueraded.size() > 5) {
+                    sampleList += wxString::Format("\n ... (+%zu)", masqueraded.size() - 5);
+                }
+
+                int spoofAns = wxMessageBox(
+                    Tr("تحذير أمني (امتداد مزدوج مخادع): يحتوي الأرشيف على ملفات تنفيذية متنكرة بصيغة مستندات أو صور وقد تكون برمجيات خبيثة:",
+                        "Security Shield Warning (Masqueraded Executable): This archive contains executable files disguised as documents or images:")
+                    + sampleList +
+                    Tr("\n\nهل تريد المتابعة واستخراجها على مسؤوليتك؟",
+                        "\n\nDo you want to proceed and extract them anyway?"),
+                    "Arkiv Security Shield", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this);
+                if (spoofAns != wxYES) return;
+            }
+
         }
 
         // جمع العناصر المحددة في قائمة المعاينة (إن وُجدت)
