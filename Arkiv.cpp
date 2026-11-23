@@ -36,6 +36,7 @@
 #include <wx/textdlg.h>
 #include <wx/msgdlg.h>
 #include "ArkivFormats.h"
+#include "AdaptiveEngine.h"
 
 #ifdef _WIN32
 #include <dwmapi.h>
@@ -62,6 +63,7 @@
 #include <wx/cmdline.h>
 extern char** environ;
 #endif
+
 
 
 
@@ -357,6 +359,7 @@ static SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString&
         CloseHandle(readPipe);
         return result;
     }
+    ArkivCore::AdaptiveEngine::ApplyProcessEcoMode(pi.hProcess, ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
 
     std::vector<char> buffer(4096);
     DWORD bytes = 0;
@@ -895,6 +898,7 @@ private:
     size_t m_cmpFileCount = 0;
     std::atomic<unsigned long long> m_estGeneration{ 0 };
     wxCheckBox* m_chkDeleteAfter = nullptr;
+    wxCheckBox* m_chkEcoMode = nullptr;
 
     wxStaticText* m_lblSetTitle = nullptr, * m_lblSetTheme = nullptr, * m_lblSetLang = nullptr, * m_lblStatus = nullptr, * m_lblHashTitle = nullptr;
     CenteredComboBox* m_choiceLang = nullptr;
@@ -2046,12 +2050,24 @@ private:
         m_chkDeleteAfter->SetForegroundColour(m_colTextWhite);
         m_chkDeleteAfter->SetFont(lblFont);
 
+        m_chkEcoMode = new wxCheckBox(page, wxID_ANY, "");
+        m_chkEcoMode->SetForegroundColour(m_colTextWhite);
+        m_chkEcoMode->SetFont(lblFont);
+        m_chkEcoMode->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) {
+            ArkivCore::AdaptiveEngine::SetGlobalEcoMode(e.IsChecked());
+            });
+
+        wxBoxSizer* chkRow = new wxBoxSizer(wxHORIZONTAL);
+        chkRow->Add(m_chkDeleteAfter, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 20);
+        chkRow->Add(m_chkEcoMode, 0, wxALIGN_CENTER_VERTICAL);
+
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 12);
         formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 16);
-        formBox->Add(m_chkDeleteAfter, 0, wxLEFT, 2);
+        formBox->Add(chkRow, 0, wxLEFT, 2);
+
 
         vbox->AddSpacer(14);
         vbox->Add(m_lblCmpTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
@@ -2609,6 +2625,12 @@ private:
         if (m_btnGenPass) m_btnGenPass->SetLabel(L.btnGen);
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
         if (m_chkDeleteAfter) m_chkDeleteAfter->SetLabel(L.chkDeleteAfter);
+        if (m_chkEcoMode) {
+            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU/RAM)"));
+            m_chkEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
+                "Reduces CPU and RAM usage so your device stays fast and quiet"));
+        }
+
         if (m_txtPreviewSearch) m_txtPreviewSearch->SetHint(L.searchHint);
         if (m_txtCmpPass) {
             m_txtCmpPass->SetHint(L.extPass);
@@ -3928,6 +3950,10 @@ private:
             return;
         }
 
+        const bool isEco = (m_chkEcoMode && m_chkEcoMode->GetValue());
+        const std::string fmtKey = (fmtIdx == 0 || fmtIdx == 1) ? "7z" : "zip";
+        const auto profile = ArkivCore::AdaptiveEngine::Detect(isEco, fmtKey);
+
         wxString fmtFlag = "-t7z -mx=9";
         if (fmtIdx == 1) fmtFlag = "-t7z -mx=1";
         else if (fmtIdx == 2) fmtFlag = "-tzip";
@@ -3937,6 +3963,12 @@ private:
         else if (fmtIdx == 6) fmtFlag = "-tgzip";
         else if (fmtIdx == 7) fmtFlag = "-tbzip2";
         else if (fmtIdx == 8) fmtFlag = "-txz";
+
+        fmtFlag += " " + wxString(profile.threadArg);
+        if (fmtIdx == 0 || fmtIdx == 1) {
+            fmtFlag += " -md=" + wxString(profile.dictSizeArg);
+        }
+
 
         wxString args = "a " + fmtFlag + " " + QuoteArg(dest) + " " + QuoteArg(src) + " -y";
         if (!pass.IsEmpty()) {
