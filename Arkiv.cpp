@@ -37,6 +37,8 @@
 #include <wx/msgdlg.h>
 #include "ArkivFormats.h"
 #include "AdaptiveEngine.h"
+#include "ZstdEngine.h"
+
 
 #ifdef _WIN32
 #include <dwmapi.h>
@@ -153,23 +155,29 @@ static wxString SuffixForFormat(int fmtIdx) {
     case 5: return ".tar";
     case 6: return ".gz";
     case 7: return ".bz2";
-    default: return ".xz";
+    case 8: return ".xz";
+    case 9: return ".zst";
+    default: return ".7z";
     }
 }
 
-
 static int FormatIndexForPath(const wxString& path) {
     const wxString lower = path.Lower();
-    for (int i = 0; i < 5; ++i)
+    if (lower.EndsWith(".tar.zst")) return 9;
+    for (int i = 0; i < 10; ++i)
         if (lower.EndsWith(SuffixForFormat(i))) return i;
     return -1;
 }
 
 static wxString StripArchiveSuffix(const wxString& path) {
+    if (path.Lower().EndsWith(".tar.zst")) {
+        return path.Left(path.length() - 8);
+    }
     const int idx = FormatIndexForPath(path);
     if (idx < 0) return path;
     return path.Left(path.length() - SuffixForFormat(idx).length());
 }
+
 
 static wxString FormatWithCommas(unsigned long long n) {
     wxString s = wxString::Format("%llu", n);
@@ -832,6 +840,17 @@ public:
 
         Bind(wxEVT_CHOICE, &ArkivFrame::OnRecentSelect, this, ID_RECENT_SELECT);
         Bind(wxEVT_CLOSE_WINDOW, &ArkivFrame::OnClose, this);
+        Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& e) {
+            e.Skip();
+            const bool sysDark = IsSystemDarkTheme();
+            if (m_isDarkTheme != sysDark) {
+                wxCommandEvent dummy;
+                OnThemeChange(dummy);
+            }
+            else {
+                EnableNativeDarkDialogs(m_isDarkTheme);
+            }
+            });
 
         ApplyLanguage();
         LoadRecentArchives();
@@ -840,12 +859,6 @@ public:
         SetupDragAndDrop();
         CallAfter([this]() { HandleStartupArgs(); });
     }
-
-
-
-
-
-
 
 private:
     std::vector<LangPack> m_langs;
@@ -908,6 +921,8 @@ private:
     wxTextCtrl* m_txtHashResult = nullptr;
     FlatButton* m_btnCalcHash = nullptr;
     FlatButton* m_btnTheme = nullptr;
+    wxStaticText* m_lblDeleteAfter = nullptr;
+    wxStaticText* m_lblEcoMode = nullptr;
 
     bool m_isDarkTheme = true;
     bool m_openAfterExt = true;
@@ -1214,8 +1229,36 @@ private:
         m_btnContextMenu->Refresh();
     }
 
+    static bool IsSystemDarkTheme() {
+#ifdef _WIN32
+        DWORD val = 1, sz = sizeof(val);
+        if (RegGetValueW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &val, &sz) == ERROR_SUCCESS) {
+            return val == 0;
+        }
+#endif
+        return wxSystemSettings::GetAppearance().IsDark();
+    }
+
+    static void EnableNativeDarkDialogs(bool dark) {
+#ifdef _WIN32
+        using fnSetPreferredAppMode = int(WINAPI*)(int);
+        using fnFlushMenuThemes = void(WINAPI*)();
+        if (HMODULE hUx = GetModuleHandleW(L"uxtheme.dll")) {
+            auto setMode = reinterpret_cast<fnSetPreferredAppMode>(GetProcAddress(hUx, MAKEINTRESOURCEA(135)));
+            auto flushMenus = reinterpret_cast<fnFlushMenuThemes>(GetProcAddress(hUx, MAKEINTRESOURCEA(136)));
+            if (setMode) setMode(dark ? 2 : 3); // 2 = ForceDark, 3 = ForceLight
+            if (flushMenus) flushMenus();
+        }
+#else
+        (void)dark;
+#endif
+    }
+
     void ApplyNativeControlThemes() {
         const bool dark = m_isDarkTheme;
+        EnableNativeDarkDialogs(dark);
 
 #ifdef _WIN32
         HWND hwnd = (HWND)GetHWND();
@@ -1223,6 +1266,7 @@ private:
             BOOL useDark = dark ? TRUE : FALSE;
             DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
             DwmSetWindowAttribute(hwnd, 19, &useDark, sizeof(useDark));
+            SendMessageW(hwnd, WM_UPDATEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
         }
 
         auto makeRounded = [this](wxWindow* w, int radius = 14, int inset = 2) {
@@ -1244,6 +1288,32 @@ private:
             if (!w || !w->GetHWND()) return;
             SetWindowTheme((HWND)w->GetHWND(), dark ? darkName : nullptr, dark ? darkSub : nullptr);
             };
+
+        auto hideFocusRect = [hwnd](wxWindow* w) {
+            if (!w || !w->GetHWND()) return;
+            HWND hChk = (HWND)w->GetHWND();
+            SetWindowLongPtrW(hChk, GWL_STYLE, GetWindowLongPtrW(hChk, GWL_STYLE) & ~WS_TABSTOP);
+            SendMessageW(hChk, WM_UPDATEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
+
+            w->Bind(wxEVT_CHECKBOX, [w, hwnd](wxCommandEvent& e) {
+                e.Skip();
+                w->CallAfter([w, hwnd]() {
+                    if (w && w->GetHWND()) {
+                        SendMessageW((HWND)w->GetHWND(), WM_UPDATEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
+                        w->Refresh(false);
+                    }
+                    if (hwnd) ::SetFocus(hwnd);
+                    });
+                });
+            };
+
+
+
+
+
+        hideFocusRect(m_chkDeleteAfter);
+        hideFocusRect(m_chkEcoMode);
+        hideFocusRect(m_chkOpenAfterExt);
 
         theme(m_choiceRecent, L"DarkMode_CFD", L"Combobox");
         theme(m_choiceFormat, L"DarkMode_CFD", L"Combobox");
@@ -1276,6 +1346,9 @@ private:
 
 
 
+
+
+
     void SyncDestExtension() {
         if (!m_txtCmpDest || !m_choiceFormat) return;
         const wxString dest = m_txtCmpDest->GetValue().Trim();
@@ -1302,7 +1375,7 @@ private:
         wxConfig config("Arkiv");
         m_langIdx = config.ReadLong("LangIndex", 0);
         if (m_langIdx < 0 || m_langIdx >= (int)m_langs.size()) m_langIdx = 0;
-        m_isDarkTheme = config.ReadBool("DarkTheme", true);
+        m_isDarkTheme = IsSystemDarkTheme();
         m_openAfterExt = config.ReadBool("OpenAfterExtract", true);
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
         if (w < 800) w = 800;
@@ -1310,6 +1383,7 @@ private:
         SetSize((int)w, (int)h);
         Centre();
     }
+
 
     void SaveSettings() {
         wxConfig config("Arkiv");
@@ -1795,11 +1869,13 @@ private:
 
     static bool IsAlreadyCompressedExt(const wxString& ext) {
         return ext == "zip" || ext == "7z" || ext == "rar" || ext == "gz" || ext == "xz" ||
-            ext == "bz2" || ext == "zst" || ext == "mp4" || ext == "mkv" || ext == "avi" ||
-            ext == "mov" || ext == "webm" || ext == "mp3" || ext == "aac" || ext == "ogg" ||
-            ext == "flac" || ext == "m4a" || ext == "jpg" || ext == "jpeg" || ext == "png" ||
-            ext == "webp" || ext == "gif" || ext == "heic" || ext == "pdf" || ext == "docx" ||
-            ext == "xlsx" || ext == "pptx" || ext == "apk" || ext == "ipa";
+            ext == "bz2" || ext == "zst" || ext == "iso" || ext == "wim" || ext == "esd" ||
+            ext == "dmg" || ext == "pkg" || ext == "cab" || ext == "deb" || ext == "rpm" ||
+            ext == "mp4" || ext == "mkv" || ext == "avi" || ext == "mov" || ext == "webm" ||
+            ext == "mp3" || ext == "aac" || ext == "ogg" || ext == "flac" || ext == "m4a" ||
+            ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp" || ext == "gif" ||
+            ext == "heic" || ext == "pdf" || ext == "docx" || ext == "xlsx" || ext == "pptx" ||
+            ext == "apk" || ext == "ipa";
     }
 
     void RefreshCompressEstimateLabel() {
@@ -1823,6 +1899,7 @@ private:
         case 6: ratio = 0.50; break; // GZIP
         case 7: ratio = 0.44; break; // BZIP2
         case 8: ratio = 0.37; break; // XZ
+        case 9: ratio = 0.41; break; // ZSTD Fast
         default: ratio = 0.45; break; // default
         }
 
@@ -2000,6 +2077,7 @@ private:
         formats.Add("GZIP (.gz - single)");
         formats.Add("BZIP2 (.bz2 - single)");
         formats.Add("XZ (.xz - single)");
+        formats.Add("ZSTD (.zst - Fast)");
         m_choiceFormat = new CenteredComboBox(page, wxID_ANY, "", wxDefaultPosition, wxSize(-1, 36), formats, wxCB_READONLY);
         m_choiceFormat->SetSelection(0);
         auto onFmtChanged = [this](wxCommandEvent&) {
@@ -2046,20 +2124,38 @@ private:
         row4->Add(m_btnGenPass, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         row4->Add(m_txtCmpPass, 1, wxALIGN_CENTER_VERTICAL);
 
-        m_chkDeleteAfter = new wxCheckBox(page, wxID_ANY, "");
-        m_chkDeleteAfter->SetForegroundColour(m_colTextWhite);
-        m_chkDeleteAfter->SetFont(lblFont);
+        auto makeCleanCheck = [&](wxCheckBox*& outChk, wxStaticText*& outLbl) -> wxBoxSizer* {
+            wxBoxSizer* row = new wxBoxSizer(wxHORIZONTAL);
+            outChk = new wxCheckBox(page, wxID_ANY, "", wxDefaultPosition, wxSize(20, 20));
+            outLbl = new wxStaticText(page, wxID_ANY, "");
+            outLbl->SetForegroundColour(m_colTextWhite);
+            outLbl->SetFont(lblFont);
+            outLbl->SetCursor(wxCursor(wxCURSOR_HAND));
+            outLbl->Bind(wxEVT_LEFT_DOWN, [outChk](wxMouseEvent&) {
+                if (outChk) {
+                    outChk->SetValue(!outChk->GetValue());
+                    wxCommandEvent evt(wxEVT_CHECKBOX, outChk->GetId());
+                    evt.SetInt(outChk->GetValue() ? 1 : 0);
+                    outChk->GetEventHandler()->ProcessEvent(evt);
+                }
+                });
+            row->Add(outChk, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+            row->Add(outLbl, 0, wxALIGN_CENTER_VERTICAL);
+            return row;
+            };
 
-        m_chkEcoMode = new wxCheckBox(page, wxID_ANY, "");
-        m_chkEcoMode->SetForegroundColour(m_colTextWhite);
-        m_chkEcoMode->SetFont(lblFont);
+        wxBoxSizer* delRow = makeCleanCheck(m_chkDeleteAfter, m_lblDeleteAfter);
+        wxBoxSizer* ecoRow = makeCleanCheck(m_chkEcoMode, m_lblEcoMode);
+
         m_chkEcoMode->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) {
             ArkivCore::AdaptiveEngine::SetGlobalEcoMode(e.IsChecked());
             });
 
         wxBoxSizer* chkRow = new wxBoxSizer(wxHORIZONTAL);
-        chkRow->Add(m_chkDeleteAfter, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 20);
-        chkRow->Add(m_chkEcoMode, 0, wxALIGN_CENTER_VERTICAL);
+        chkRow->Add(delRow, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 22);
+        chkRow->Add(ecoRow, 0, wxALIGN_CENTER_VERTICAL);
+
+      
 
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
@@ -2624,12 +2720,13 @@ private:
         if (m_btnAbout) m_btnAbout->SetLabel(L.btnAbout);
         if (m_btnGenPass) m_btnGenPass->SetLabel(L.btnGen);
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
-        if (m_chkDeleteAfter) m_chkDeleteAfter->SetLabel(L.chkDeleteAfter);
-        if (m_chkEcoMode) {
-            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU/RAM)"));
-            m_chkEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
+        if (m_lblDeleteAfter) m_lblDeleteAfter->SetLabel(L.chkDeleteAfter);
+        if (m_lblEcoMode) {
+            m_lblEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU/RAM)"));
+            m_lblEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
                 "Reduces CPU and RAM usage so your device stays fast and quiet"));
         }
+
 
         if (m_txtPreviewSearch) m_txtPreviewSearch->SetHint(L.searchHint);
         if (m_txtCmpPass) {
@@ -4020,14 +4117,15 @@ private:
 
         int fmtIdx = m_choiceFormat->GetSelection();
         if (fmtIdx < 0) fmtIdx = 0;
-        if (fmtIdx >= 6 && srcIsDir) {
+        if (fmtIdx >= 6 && fmtIdx != 9 && srcIsDir) {
             wxMessageBox(Tr("صيغ GZIP وBZIP2 وXZ تدعم ملفاً واحداً فقط. استخدم 7Z أو ZIP أو WIM أو TAR لضغط المجلدات.",
                 "GZIP, BZIP2, and XZ only support a single file. Use 7Z, ZIP, WIM, or TAR to compress folders."),
                 "Arkiv", wxICON_WARNING, this);
             return;
         }
 
-        const wxString expectedSuffix = SuffixForFormat(fmtIdx);
+        wxString expectedSuffix = SuffixForFormat(fmtIdx);
+        if (fmtIdx == 9 && srcIsDir) expectedSuffix = ".tar.zst";
         if (!dest.Lower().EndsWith(expectedSuffix)) {
             dest = StripArchiveSuffix(dest) + expectedSuffix;
             m_txtCmpDest->SetValue(dest);
@@ -4070,6 +4168,74 @@ private:
         const bool isEco = (m_chkEcoMode && m_chkEcoMode->GetValue());
         const std::string fmtKey = (fmtIdx == 0 || fmtIdx == 1) ? "7z" : "zip";
         const auto profile = ArkivCore::AdaptiveEngine::Detect(isEco, fmtKey);
+        if (fmtIdx == 9) {
+            const bool deleteSrcAfter = (m_chkDeleteAfter && m_chkDeleteAfter->GetValue());
+            m_operationRunning.store(true);
+            SetBusyUi(true);
+            m_progressBar->SetValue(0);
+            m_progressBar->Show();
+            SetTaskbarProgress(0, true);
+            m_lblStatus->SetLabel(Tr("جارٍ الضغط بصيغة Zstandard السريعة...", "Compressing with fast Zstandard..."));
+            m_rootPanel->Layout();
+
+            const wxString appDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
+            const wxString sevenZipExe = appDir + "\\Assets\\7z.exe";
+            auto alive = m_alive;
+            std::thread([this, alive, src, dest, srcIsDir, isEco, deleteSrcAfter, sevenZipExe]() {
+                wxString errMsg;
+                bool ok = false;
+
+                auto updatePct = [this, alive](int pct) {
+                    if (!alive->load()) return;
+                    CallAfter([this, alive, pct]() {
+                        if (!alive->load()) return;
+                        m_progressBar->SetValue(pct);
+                        SetTaskbarProgress(pct, true);
+                        });
+                    };
+
+                if (!srcIsDir) {
+                    ok = ArkivCore::ZstdEngine::CompressFile(src, dest, isEco, updatePct, errMsg);
+                }
+                else {
+                    const wxString tempTar = dest + ".tmp.tar";
+                    wxString cmd = QuoteArg(sevenZipExe) + " a -ttar " + QuoteArg(tempTar) + " " + QuoteArg(src) + " -y";
+                    long rc = wxExecute(cmd, wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE);
+                    if (rc == 0 && wxFileExists(tempTar)) {
+                        ok = ArkivCore::ZstdEngine::CompressFile(tempTar, dest, isEco, updatePct, errMsg);
+                        wxRemoveFile(tempTar);
+                    }
+                    else {
+                        errMsg = "Failed to bundle folder into TAR stream before Zstd compression.";
+                    }
+                }
+
+                if (!alive->load()) return;
+                CallAfter([this, alive, ok, errMsg, src, srcIsDir, deleteSrcAfter]() {
+                    if (!alive->load()) return;
+                    m_operationRunning.store(false);
+                    SetBusyUi(false);
+                    m_progressBar->Hide();
+                    SetTaskbarProgress(0, false);
+                    if (ok) {
+                        if (deleteSrcAfter) {
+                            if (srcIsDir) wxFileName::Rmdir(src, wxPATH_RMDIR_RECURSIVE);
+                            else wxRemoveFile(src);
+                        }
+                        m_lblStatus->SetLabel(Tr("اكتمل الضغط السريع بنجاح!", "Fast Zstandard compression completed!"));
+                        m_rootPanel->Layout();
+                        wxMessageBox(Tr("تم ضغط الملف بنجاح بصيغة Zstandard!", "Compressed successfully with Zstandard!"),
+                            "Arkiv", wxICON_INFORMATION, this);
+                    }
+                    else {
+                        m_lblStatus->SetLabel(Tr("فشلت عملية الضغط.", "Compression failed."));
+                        m_rootPanel->Layout();
+                        wxMessageBox(Tr("فشل الضغط: ", "Compression failed: ") + errMsg, "Arkiv", wxICON_ERROR, this);
+                    }
+                    });
+                }).detach();
+            return;
+        }
 
         wxString fmtFlag = "-t7z -mx=9";
         if (fmtIdx == 1) fmtFlag = "-t7z -mx=1";

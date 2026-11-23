@@ -29,16 +29,28 @@ endif()
 if(WIN32)
     find_package(wxWidgets CONFIG REQUIRED COMPONENTS core base)
     set(ARKIV_WX_LIBS wx::core wx::base)
+    find_package(zstd CONFIG REQUIRED)
+    set(ARKIV_ZSTD_LIB $<IF:$<TARGET_EXISTS:zstd::libzstd_static>,zstd::libzstd_static,zstd::libzstd_shared>)
 else()
     find_package(wxWidgets REQUIRED COMPONENTS core base)
     include(${wxWidgets_USE_FILE})
     set(ARKIV_WX_LIBS ${wxWidgets_LIBRARIES})
+    find_package(zstd CONFIG QUIET)
+    if(TARGET zstd::libzstd_static)
+        set(ARKIV_ZSTD_LIB zstd::libzstd_static)
+    elseif(TARGET zstd::libzstd_shared)
+        set(ARKIV_ZSTD_LIB zstd::libzstd_shared)
+    else()
+        find_library(ZSTD_LIBRARY NAMES zstd REQUIRED)
+        set(ARKIV_ZSTD_LIB ${ZSTD_LIBRARY})
+    endif()
 endif()
 
 set(ARKIV_SOURCES
     Arkiv.cpp
     Arkiv.h
     ArkivFormats.h
+    AdaptiveEngine.h
 )
 
 if(WIN32)
@@ -46,6 +58,7 @@ if(WIN32)
     add_executable(Arkiv WIN32 ${ARKIV_SOURCES})
     target_link_libraries(Arkiv PRIVATE
         ${ARKIV_WX_LIBS}
+        ${ARKIV_ZSTD_LIB}
         shell32
         shlwapi
         advapi32
@@ -63,12 +76,13 @@ elseif(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE "arkiv.icns"
     )
-    target_link_libraries(Arkiv PRIVATE ${ARKIV_WX_LIBS})
+    target_link_libraries(Arkiv PRIVATE ${ARKIV_WX_LIBS} ${ARKIV_ZSTD_LIB})
 else()
     # Linux / Unix
     add_executable(Arkiv ${ARKIV_SOURCES})
-    target_link_libraries(Arkiv PRIVATE ${ARKIV_WX_LIBS})
+    target_link_libraries(Arkiv PRIVATE ${ARKIV_WX_LIBS} ${ARKIV_ZSTD_LIB})
 endif()
+
 
 # Windows 11 context-menu handler (sparse package). Built on Windows only.
 if(WIN32)
