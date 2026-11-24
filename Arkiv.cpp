@@ -38,6 +38,7 @@
 #include "ArkivFormats.h"
 #include "AdaptiveEngine.h"
 #include "ZstdEngine.h"
+#include "EngineUpdater.h"
 
 
 #ifdef _WIN32
@@ -148,7 +149,8 @@ static wxString CleanOutputTail(const std::string& raw, size_t maxChars = 600) {
 static wxString SuffixForFormat(int fmtIdx) {
     switch (fmtIdx) {
     case 0:
-    case 1: return ".7z";
+    case 1:
+    case 10: return ".7z";
     case 2:
     case 3: return ".zip";
     case 4: return ".wim";
@@ -160,6 +162,7 @@ static wxString SuffixForFormat(int fmtIdx) {
     default: return ".7z";
     }
 }
+
 
 static int FormatIndexForPath(const wxString& path) {
     const wxString lower = path.Lower();
@@ -651,7 +654,6 @@ public:
         Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent& e) { OnMouseEnter(e); });
     }
 
-
     void SetLabel(const wxString& label) { m_label = label; Refresh(); }
     void SetBitmap(const wxBitmap& bmp) { m_icon = bmp; Refresh(); }
     bool SetForegroundColour(const wxColour& col) override {
@@ -670,6 +672,7 @@ public:
     }
 
     wxColour GetBackgroundColour() const { return m_bg; }
+    void SetTopTabStyle(bool v) { m_isTopTab = v; Refresh(); }
 
 private:
     wxColour m_bg;
@@ -678,36 +681,77 @@ private:
     wxBitmap m_icon;
     bool m_hover = false;
     bool m_pressed = false;
+    bool m_isTopTab = false;
 
     void OnPaint(wxPaintEvent&) {
         wxAutoBufferedPaintDC dc(this);
-        wxColour parentBg = GetParent() ? GetParent()->GetBackgroundColour() : m_bg;
-        dc.SetBackground(wxBrush(parentBg));
-        dc.Clear();
-
-        const bool isLightParent = parentBg.GetLuminance() > 0.5;
-        const bool isLightBtn = m_bg.GetLuminance() > 0.5;
-        const wxColour baseBorder = isLightParent ? wxColour(0, 0, 0, 45) : wxColour(255, 255, 255, 28);
-
         wxSize sz = GetClientSize();
-        std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-        if (gc) {
-            gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
-            gc->SetBrush(wxBrush(m_bg));
-            gc->SetPen(wxPen(baseBorder, 1));
-            gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
 
-            if (m_hover && !m_pressed) {
-                wxColour hoverFill = isLightBtn ? wxColour(0, 0, 0, 14) : wxColour(255, 255, 255, 22);
-                wxColour hoverBorder = isLightParent ? wxColour(0, 0, 0, 70) : wxColour(255, 255, 255, 45);
-                gc->SetBrush(wxBrush(hoverFill));
-                gc->SetPen(wxPen(hoverBorder, 1));
-                gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
+        if (m_isTopTab) {
+            std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+            if (gc) {
+                gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
+                wxGraphicsBrush barBg = gc->CreateLinearGradientBrush(
+                    0, -11.0, 0, 53.0,
+                    wxColour(18, 108, 245), wxColour(4, 66, 196));
+                gc->SetBrush(barBg);
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
+
+                const bool isActive = (m_bg.Red() > 30 || m_bg.Green() > 95);
+                const double rad = 11.0;
+
+                // ظل سفلي ناعم للزر
+                gc->SetBrush(wxBrush(wxColour(2, 32, 110, isActive ? 95 : 55)));
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->DrawRoundedRectangle(1.0, 2.0, sz.GetWidth() - 2.0, sz.GetHeight() - 2.5, rad);
+
+                // تعبئة الزر بتدرّج زجاجي أزرق
+                wxColour topCol = isActive ? wxColour(42, 148, 255, 235) : wxColour(24, 118, 248, 150);
+                wxColour botCol = isActive ? wxColour(10, 92, 224, 245) : wxColour(8, 76, 204, 165);
+                if (m_hover && !m_pressed) {
+                    topCol = wxColour(64, 165, 255, 245);
+                    botCol = wxColour(18, 106, 236, 245);
+                }
+                wxGraphicsBrush btnGrad = gc->CreateLinearGradientBrush(
+                    0, 0.5, 0, sz.GetHeight() - 1.5, topCol, botCol);
+                gc->SetBrush(btnGrad);
+                gc->SetPen(wxPen(wxColour(175, 222, 255, isActive ? 190 : 110), 1.1));
+                gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 2.0, rad);
+
+                // لمعة علوية رفيعة داخل الزر
+                gc->SetPen(wxPen(wxColour(255, 255, 255, isActive ? 95 : 45), 1.0));
+                gc->StrokeLine(rad, 1.6, sz.GetWidth() - rad, 1.6);
             }
-            if (m_pressed) {
-                gc->SetBrush(wxBrush(wxColour(0, 0, 0, 35)));
-                gc->SetPen(wxPen(wxColour(0, 0, 0, 65), 1));
+        }
+        else {
+            wxColour parentBg = GetParent() ? GetParent()->GetBackgroundColour() : m_bg;
+            dc.SetBackground(wxBrush(parentBg));
+            dc.Clear();
+
+            const bool isLightParent = parentBg.GetLuminance() > 0.5;
+            const bool isLightBtn = m_bg.GetLuminance() > 0.5;
+            const wxColour baseBorder = isLightParent ? wxColour(0, 0, 0, 45) : wxColour(255, 255, 255, 28);
+
+            std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+            if (gc) {
+                gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
+                gc->SetBrush(wxBrush(m_bg));
+                gc->SetPen(wxPen(baseBorder, 1));
                 gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
+
+                if (m_hover && !m_pressed) {
+                    wxColour hoverFill = isLightBtn ? wxColour(0, 0, 0, 14) : wxColour(255, 255, 255, 22);
+                    wxColour hoverBorder = isLightParent ? wxColour(0, 0, 0, 70) : wxColour(255, 255, 255, 45);
+                    gc->SetBrush(wxBrush(hoverFill));
+                    gc->SetPen(wxPen(hoverBorder, 1));
+                    gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
+                }
+                if (m_pressed) {
+                    gc->SetBrush(wxBrush(wxColour(0, 0, 0, 35)));
+                    gc->SetPen(wxPen(wxColour(0, 0, 0, 65), 1));
+                    gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
+                }
             }
         }
 
@@ -772,6 +816,8 @@ protected:
         dc.DrawLabel(GetString(item), rect, wxALIGN_CENTER);
     }
 
+
+
     void OnDrawBackground(wxDC& dc, const wxRect& rect, int item, int flags) const override {
         const bool isControl = (flags & wxODCB_PAINTING_CONTROL) != 0;
         const bool isSelected = !isControl && ((flags & wxODCB_PAINTING_SELECTED) != 0);
@@ -792,6 +838,7 @@ protected:
 
 class ArkivFrame : public wxFrame {
 public:
+#define wxMessageBox ArkivMsgBox
     ArkivFrame()
         : wxFrame(nullptr, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(780, 600),
             wxDEFAULT_FRAME_STYLE | wxCLIP_CHILDREN) {
@@ -1223,11 +1270,17 @@ private:
 
     void UpdateContextButtonStyle() {
         if (!m_btnContextMenu) return;
-        m_btnContextMenu->SetBackgroundColour(m_ctxMenuEnabled ? wxColour(46, 125, 50) : m_colBtnGray);
-        m_btnContextMenu->SetForegroundColour(m_ctxMenuEnabled ? *wxWHITE : (m_isDarkTheme ? *wxWHITE : wxColour(30, 30, 30)));
-        m_btnContextMenu->SetBitmap(CreateFlatIcon("link", 18, m_colBtnGray, *wxWHITE));
+        const wxColour bg = m_ctxMenuEnabled ? wxColour(46, 125, 50) : m_colBtnGray;
+        const wxColour fg = m_ctxMenuEnabled ? *wxWHITE : (m_isDarkTheme ? *wxWHITE : wxColour(30, 30, 30));
+        m_btnContextMenu->SetBackgroundColour(bg);
+        m_btnContextMenu->SetForegroundColour(fg);
+        m_btnContextMenu->SetBitmap(m_ctxMenuEnabled
+            ? CreateFlatIcon("link", 18, bg, *wxWHITE)
+            : GrayIcon("link"));
         m_btnContextMenu->Refresh();
     }
+
+
 
     static bool IsSystemDarkTheme() {
 #ifdef _WIN32
@@ -1368,8 +1421,106 @@ private:
         m_colInputText = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(20, 23, 28);
     }
 
+    int ArkivMsgBox(const wxString& message, const wxString& caption = "Arkiv",
+        long style = wxOK | wxICON_INFORMATION, wxWindow* parent = nullptr) {
+        wxWindow* host = parent ? parent : this;
+        wxDialog dlg(host, wxID_ANY, caption, wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE);
+        dlg.SetLayoutDirection(wxLayout_LeftToRight);
+        dlg.SetBackgroundColour(m_colBgDark);
+        if (GetIcon().IsOk()) dlg.SetIcon(GetIcon());
 
+#ifdef _WIN32
+        if (HWND hwnd = (HWND)dlg.GetHWND()) {
+            BOOL useDark = m_isDarkTheme ? TRUE : FALSE;
+            DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
+            DwmSetWindowAttribute(hwnd, 19, &useDark, sizeof(useDark));
+            COLORREF capCol = RGB(m_colBgDark.Red(), m_colBgDark.Green(), m_colBgDark.Blue());
+            DwmSetWindowAttribute(hwnd, 35, &capCol, sizeof(capCol));
+            DWORD cornerPref = 2;
+            DwmSetWindowAttribute(hwnd, 33, &cornerPref, sizeof(cornerPref));
+        }
+#endif
 
+        const LangPack& L = m_langs.at(m_langIdx);
+        wxPanel* panel = new wxPanel(&dlg);
+        panel->SetBackgroundColour(m_colBgDark);
+        if (L.isRTL) panel->SetLayoutDirection(wxLayout_RightToLeft);
+
+        wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
+        wxBoxSizer* contentRow = new wxBoxSizer(wxHORIZONTAL);
+
+        wxColour badgeCol = m_colBtnBlue;
+        wxString badgeTxt = "i";
+        if (style & wxICON_ERROR) { badgeCol = wxColour(211, 47, 47); badgeTxt = "!"; }
+        else if (style & wxICON_WARNING) { badgeCol = wxColour(230, 138, 0); badgeTxt = "!"; }
+        else if (style & wxICON_QUESTION) { badgeCol = wxColour(24, 118, 224); badgeTxt = "?"; }
+
+        wxPanel* badge = new wxPanel(panel, wxID_ANY, wxDefaultPosition, wxSize(36, 36));
+        badge->SetBackgroundStyle(wxBG_STYLE_PAINT);
+        badge->Bind(wxEVT_PAINT, [this, badge, badgeCol, badgeTxt](wxPaintEvent&) {
+            wxAutoBufferedPaintDC dc(badge);
+            dc.SetBackground(wxBrush(m_colBgDark));
+            dc.Clear();
+            if (wxGraphicsContext* gc = wxGraphicsContext::Create(dc)) {
+                gc->SetBrush(wxBrush(badgeCol));
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->DrawEllipse(2, 2, 32, 32);
+                wxFont bf = GetFont();
+                bf.SetPointSize(14);
+                bf.SetWeight(wxFONTWEIGHT_BOLD);
+                gc->SetFont(bf, *wxWHITE);
+                double tw = 0, th = 0;
+                gc->GetTextExtent(badgeTxt, &tw, &th);
+                gc->DrawText(badgeTxt, (36.0 - tw) / 2.0, (36.0 - th) / 2.0);
+                delete gc;
+            }
+            });
+
+        wxStaticText* lbl = new wxStaticText(panel, wxID_ANY, message);
+        lbl->SetForegroundColour(m_colTextWhite);
+        wxFont msgFont = GetFont();
+        msgFont.SetPointSize(10);
+        lbl->SetFont(msgFont);
+        lbl->Wrap(430);
+
+        contentRow->Add(badge, 0, wxALIGN_TOP | wxRIGHT, 14);
+        contentRow->Add(lbl, 1, wxALIGN_CENTER_VERTICAL);
+
+        wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL);
+        const bool isYesNo = (style & wxYES_NO) != 0;
+        if (isYesNo) {
+            FlatButton* btnYes = CreateStyledButton(panel, wxID_YES,
+                L.isRTL ? wxString::FromUTF8("\xD9\x86\xD8\xB9\xD9\x85") : wxString("Yes"),
+                (style & wxICON_WARNING) ? wxColour(211, 47, 47) : m_colBtnBlue, wxSize(115, 34));
+            FlatButton* btnNo = CreateStyledButton(panel, wxID_NO,
+                L.isRTL ? wxString::FromUTF8("\xD9\x84\xD8\xA7") : wxString("No"),
+                m_colBtnGray, wxSize(115, 34));
+            btnYes->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_YES); });
+            btnNo->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_NO); });
+            btnRow->Add(btnYes, 0, wxRIGHT, 10);
+            btnRow->Add(btnNo, 0);
+        }
+        else {
+            FlatButton* btnOk = CreateStyledButton(panel, wxID_OK,
+                L.isRTL ? wxString::FromUTF8("\xD8\xAD\xD8\xB3\xD9\x86\xD8\xA7\xD9\x8B") : wxString("OK"),
+                m_colBtnBlue, wxSize(120, 34));
+            btnOk->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_OK); });
+            btnRow->Add(btnOk, 0);
+        }
+
+        mainSizer->Add(contentRow, 1, wxEXPAND | wxALL, 20);
+        mainSizer->Add(btnRow, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+        panel->SetSizer(mainSizer);
+
+        wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
+        dlgSizer->Add(panel, 1, wxEXPAND);
+        dlg.SetSizerAndFit(dlgSizer);
+        dlg.CentreOnParent();
+
+        int res = dlg.ShowModal();
+        if (isYesNo) return (res == wxID_YES) ? wxYES : wxNO;
+        return wxOK;
+    }
 
     void LoadSettings() {
         wxConfig config("Arkiv");
@@ -1383,8 +1534,6 @@ private:
         SetSize((int)w, (int)h);
         Centre();
     }
-
-
     void SaveSettings() {
         wxConfig config("Arkiv");
         config.Write("LangIndex", (long)m_langIdx);
@@ -1408,7 +1557,6 @@ private:
         }
     }
 
-
     FlatButton* CreateStyledButton(wxWindow* parent, wxWindowID id, const wxString& label, const wxColour& bg, const wxSize& size = wxSize(-1, 38)) {
         wxColour textCol = (bg == m_colBtnGray) ? (m_isDarkTheme ? *wxWHITE : wxColour(20, 23, 28)) : *wxWHITE;
         FlatButton* btn = new FlatButton(parent, id, label, wxNullBitmap, bg, textCol, size);
@@ -1418,6 +1566,7 @@ private:
         btn->SetFont(f);
         return btn;
     }
+
 
 
 
@@ -1550,6 +1699,7 @@ private:
         if (wxFileExists(icoPath)) {
             SetIcon(wxIcon(icoPath, wxBITMAP_TYPE_ICO));
         }
+
         wxBitmap logoBitmap;
         if (wxFileExists(pngPath)) {
             wxImage img(pngPath, wxBITMAP_TYPE_PNG);
@@ -1559,40 +1709,91 @@ private:
                     icon.CopyFromBitmap(wxBitmap(img));
                     SetIcon(icon);
                 }
-                img.Rescale(42, 42, wxIMAGE_QUALITY_HIGH);
+                img.Rescale(36, 36, wxIMAGE_QUALITY_HIGH);
                 logoBitmap = wxBitmap(img);
             }
         }
 
-
         m_topBar->Bind(wxEVT_PAINT, [this, logoBitmap](wxPaintEvent&) {
             wxAutoBufferedPaintDC dc(m_topBar);
-            dc.SetBackground(wxBrush(m_colTopBlue));
-            dc.Clear();
             const wxSize sz = m_topBar->GetClientSize();
-            const int logoX = 16;
-            const int logoY = (sz.GetHeight() - 42) / 2;
-            if (logoBitmap.IsOk()) dc.DrawBitmap(logoBitmap, logoX, logoY, true);
 
-            wxFont brandFont = GetFont();
-            brandFont.SetPointSize(18);
-            brandFont.SetWeight(wxFONTWEIGHT_BOLD);
-            dc.SetFont(brandFont);
-            dc.SetTextForeground(*wxWHITE);
-            wxSize textSz = dc.GetTextExtent("Arkiv");
-            const int textX = logoX + 42 + 10;
-            const int textY = (sz.GetHeight() - textSz.GetHeight()) / 2;
-            dc.DrawText("Arkiv", textX, textY);
+            if (wxGraphicsContext* gc = wxGraphicsContext::Create(dc)) {
+                // تدرّج الشريط العلوي الأزرق الملكي الحديث
+                wxGraphicsBrush barGrad = gc->CreateLinearGradientBrush(
+                    0, 0, 0, sz.GetHeight(),
+                    wxColour(18, 108, 245), wxColour(4, 66, 196));
+                gc->SetBrush(barGrad);
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
+
+                // لمعة علوية رفيعة + حد سفلي داكن خفيف
+                gc->SetPen(wxPen(wxColour(140, 200, 255, 110), 1));
+                gc->StrokeLine(0, 0.5, sz.GetWidth(), 0.5);
+                gc->SetPen(wxPen(wxColour(2, 42, 135, 220), 1));
+                gc->StrokeLine(0, sz.GetHeight() - 0.5, sz.GetWidth(), sz.GetHeight() - 0.5);
+
+                // بطاقة زجاجية مستديرة للأيقونة (Glass Tile)
+                const double tileX = 16.0;
+                const double tileY = (sz.GetHeight() - 46.0) / 2.0;
+                const double tileW = 46.0;
+                const double tileH = 46.0;
+                const double radius = 11.0;
+
+                // ظل خارجي ناعم للبطاقة
+                gc->SetBrush(wxBrush(wxColour(2, 30, 105, 85)));
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->DrawRoundedRectangle(tileX, tileY + 2.0, tileW, tileH, radius);
+
+                // تعبئة البطاقة بتدرّج زجاجي مضيء
+                wxGraphicsBrush tileGrad = gc->CreateLinearGradientBrush(
+                    tileX, tileY, tileX, tileY + tileH,
+                    wxColour(95, 175, 255, 135), wxColour(20, 105, 240, 110));
+                gc->SetBrush(tileGrad);
+                gc->SetPen(wxPen(wxColour(215, 240, 255, 175), 1.2));
+                gc->DrawRoundedRectangle(tileX, tileY, tileW, tileH, radius);
+
+                // رسم الأيقونة داخل البطاقة الزجاجية
+                if (logoBitmap.IsOk()) {
+                    gc->DrawBitmap(logoBitmap, tileX + 5.0, tileY + 5.0, 36.0, 36.0);
+                }
+
+                // رسم اسم Arkiv بوضوح مع ظل نصي خفيف
+                wxFont brandFont = GetFont();
+                brandFont.SetPointSize(19);
+                brandFont.SetWeight(wxFONTWEIGHT_BOLD);
+                gc->SetFont(brandFont, wxColour(3, 35, 110, 130));
+                const double textX = tileX + tileW + 12.0;
+                double tw = 0, th = 0;
+                gc->GetTextExtent("Arkiv", &tw, &th);
+                const double textY = (sz.GetHeight() - th) / 2.0;
+                gc->DrawText("Arkiv", textX, textY + 1.5);
+                gc->SetFont(brandFont, *wxWHITE);
+                gc->DrawText("Arkiv", textX, textY);
+
+                // خط فاصل رأسي أنيق بعد الاسم
+                const double sepX = textX + tw + 18.0;
+                gc->SetPen(wxPen(wxColour(160, 210, 255, 95), 1.2));
+                gc->StrokeLine(sepX, 14.0, sepX, sz.GetHeight() - 14.0);
+
+                delete gc;
+            }
             });
+
 
         wxBoxSizer* topSizer = new wxBoxSizer(wxHORIZONTAL);
 
         m_btnTabExtract = CreateStyledButton(m_topBar, ID_TAB_EXTRACT, "", wxColour(44, 108, 224), wxSize(142, 42));
         m_btnTabExtract->SetBitmap(CreateFlatIcon("extract", 20));
+        m_btnTabExtract->SetTopTabStyle(true);
         m_btnTabCompress = CreateStyledButton(m_topBar, ID_TAB_COMPRESS, "", m_colTopBlue, wxSize(142, 42));
         m_btnTabCompress->SetBitmap(CreateFlatIcon("compress", 20));
+        m_btnTabCompress->SetTopTabStyle(true);
         m_btnTabSettings = CreateStyledButton(m_topBar, ID_TAB_SETTINGS, "", m_colTopBlue, wxSize(142, 42));
         m_btnTabSettings->SetBitmap(CreateFlatIcon("settings", 20, m_colTopBlue));
+        m_btnTabSettings->SetTopTabStyle(true);
+
+
 
         wxFont tabFont = m_btnTabExtract->GetFont();
         tabFont.SetPointSize(10);
@@ -2078,6 +2279,8 @@ private:
         formats.Add("BZIP2 (.bz2 - single)");
         formats.Add("XZ (.xz - single)");
         formats.Add("ZSTD (.zst - Fast)");
+        formats.Add("7Z (.7z) - Zstd Turbo");
+
         m_choiceFormat = new CenteredComboBox(page, wxID_ANY, "", wxDefaultPosition, wxSize(-1, 36), formats, wxCB_READONLY);
         m_choiceFormat->SetSelection(0);
         auto onFmtChanged = [this](wxCommandEvent&) {
@@ -2155,7 +2358,7 @@ private:
         chkRow->Add(delRow, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 22);
         chkRow->Add(ecoRow, 0, wxALIGN_CENTER_VERTICAL);
 
-      
+
 
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
@@ -2176,7 +2379,7 @@ private:
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.2.0";
+        const wxString currentVer = "1.3.0";
         wxDialog dlg(this, wxID_ANY, Tr("\xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAB Arkiv", "Update Arkiv"),
             wxDefaultPosition, wxSize(430, 220), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2482,7 +2685,7 @@ private:
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.2.0") : wxString("Version: 1.2.0"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.3.0") : wxString("Version: 1.3.0"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();
@@ -4329,6 +4532,8 @@ private:
         if (m_lblExtSub) m_lblExtSub->SetForegroundColour(m_colTextMuted);
         if (m_lblHashTitle) m_lblHashTitle->SetForegroundColour(m_colTextMuted);
         if (m_lblFilesCount) m_lblFilesCount->SetForegroundColour(m_colTextWhite);
+        if (m_lblDeleteAfter) m_lblDeleteAfter->SetForegroundColour(m_colTextWhite);
+        if (m_lblEcoMode) m_lblEcoMode->SetForegroundColour(m_colTextWhite);
         m_lblStatus->SetForegroundColour(m_colTextMuted);
 
         if (m_archivePreview) {
@@ -4347,8 +4552,10 @@ private:
         }
         ApplyNativeControlThemes();
         SaveSettings();
+        if (m_topBar) m_topBar->Refresh();
         m_rootPanel->Refresh();
     }
+
 
 
 

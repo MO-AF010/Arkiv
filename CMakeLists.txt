@@ -51,7 +51,10 @@ set(ARKIV_SOURCES
     Arkiv.h
     ArkivFormats.h
     AdaptiveEngine.h
+    ZstdEngine.h
+    EngineUpdater.h
 )
+
 
 if(WIN32)
     list(APPEND ARKIV_SOURCES Arkiv.rc)
