@@ -1094,7 +1094,7 @@ private:
               U("كلمة المرور غير صحيحة. أدخل كلمة المرور الصحيحة:"),
               U("المظهر (Theme):\xE2\x80\x8F"), U("داكن"), U("فاتح"),
               U("تقسيم MB (0=بدون):\xE2\x80\x8F"), U("أداة فحص سلامة الملفات (SHA-256):\xE2\x80\x8F"),
-              U("بصمة SHA-256"), U("حول برنامج Arkiv"),
+              U("بصمة SHA-256"), U("‫حول برنامج Arkiv‬"),
               U("توليد"), U("فتح مجلد الحفظ بعد الاستخراج"), U("حذف الملفات الأصلية بعد الضغط بنجاح"),
               U("بحث داخل الأرشيف..."), U("الاسم"), U("المسار"), U("الحجم"), U("الأرشيفات الأخيرة...\xE2\x80\x8F") },
 
@@ -1503,14 +1503,14 @@ private:
     }
 
     void InitColors() {
-        m_colBgDark = m_isDarkTheme ? wxColour(45, 49, 56) : wxColour(236, 239, 244);
+        m_colBgDark = m_isDarkTheme ? wxColour(45, 49, 56) : wxColour(231, 237, 246);
         m_colInputDark = m_isDarkTheme ? wxColour(30, 33, 38) : wxColour(255, 255, 255);
         m_colTopBlue = wxColour(16, 82, 190);
         m_colBtnBlue = wxColour(24, 105, 230);
-        m_colBtnGray = m_isDarkTheme ? wxColour(68, 73, 82) : wxColour(212, 217, 224);
-        m_colTextWhite = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(20, 23, 28);
+        m_colBtnGray = m_isDarkTheme ? wxColour(68, 73, 82) : wxColour(216, 224, 236);
+        m_colTextWhite = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
         m_colTextMuted = m_isDarkTheme ? wxColour(195, 200, 208) : wxColour(82, 90, 100);
-        m_colInputText = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(20, 23, 28);
+        m_colInputText = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
     }
 
     int ArkivMsgBox(const wxString& message, const wxString& caption = "Arkiv",
@@ -2550,17 +2550,14 @@ private:
             ArkivCore::AdaptiveEngine::SetGlobalEcoMode(e.IsChecked());
             });
 
-        wxBoxSizer* chkRow = new wxBoxSizer(wxHORIZONTAL);
-        chkRow->Add(delRow, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 16);
-        chkRow->Add(ecoRow, 0, wxALIGN_CENTER_VERTICAL);
-
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 10);
-        formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 10);
+        formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 8);
         formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 12);
-        formBox->Add(chkRow, 0, wxLEFT | wxBOTTOM, 8);
-        formBox->Add(recRow, 0, wxLEFT, 2);
+        formBox->Add(delRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
+        formBox->Add(ecoRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
+        formBox->Add(recRow, 0, wxEXPAND | wxLEFT | wxRIGHT, 4);
 
         vbox->AddSpacer(12);
         vbox->Add(m_lblCmpTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
@@ -2569,6 +2566,7 @@ private:
         page->SetSizer(vbox);
         return page;
     }
+
 
 
 
@@ -2932,7 +2930,7 @@ private:
 
         // Theme Row
         wxBoxSizer* themeRow = new wxBoxSizer(wxHORIZONTAL);
-        m_lblSetTheme = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(125, -1), wxALIGN_RIGHT);
+        m_lblSetTheme = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(120, -1), wxALIGN_LEFT);
         m_lblSetTheme->SetForegroundColour(m_colTextWhite);
         m_lblSetTheme->SetFont(lblFont);
         m_btnTheme = CreateStyledButton(page, ID_THEME_SELECT, "", m_colBtnGray, wxSize(130, 36));
@@ -2942,7 +2940,7 @@ private:
 
         // Language Row
         wxBoxSizer* langRow = new wxBoxSizer(wxHORIZONTAL);
-        m_lblSetLang = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(125, -1), wxALIGN_RIGHT);
+        m_lblSetLang = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(120, -1), wxALIGN_LEFT);
         m_lblSetLang->SetForegroundColour(m_colTextWhite);
         m_lblSetLang->SetFont(lblFont);
         wxArrayString langNames;
@@ -4786,6 +4784,7 @@ private:
                 : (L.isRTL ? wxString::FromUTF8("\xD9\x81\xD8\xA7\xD8\xAA\xD8\xAD") : wxString("Light")));
         }
         StyleGrayButton(m_btnTestArc);
+        StyleGrayButton(m_btnAddArc);
         if (m_btnTestArc) m_btnTestArc->SetBitmap(GrayIcon("check"));
         StyleGrayButton(m_btnGenPass);
         if (m_btnGenPass) m_btnGenPass->SetBitmap(GrayIcon("key"));
@@ -4825,6 +4824,14 @@ private:
         if (m_lblFilesCount) m_lblFilesCount->SetForegroundColour(m_colTextWhite);
         if (m_lblDeleteAfter) m_lblDeleteAfter->SetForegroundColour(m_colTextWhite);
         if (m_lblEcoMode) m_lblEcoMode->SetForegroundColour(m_colTextWhite);
+        if (m_lblRecovery) m_lblRecovery->SetForegroundColour(m_colTextWhite);
+        for (wxTextCtrl* t : { m_txtHashResult, m_txtHashMd5, m_txtHashCrc32, m_txtHashVerify }) {
+            if (t) {
+                t->SetBackgroundColour(m_colInputDark);
+                t->SetForegroundColour(m_colInputText);
+                t->Refresh();
+            }
+        }
         m_lblStatus->SetForegroundColour(m_colTextMuted);
 
         if (m_archivePreview) {
@@ -5399,6 +5406,11 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
+
+
+
+
 
 
 
