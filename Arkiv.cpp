@@ -1620,6 +1620,8 @@ private:
         if (m_langIdx < 0 || m_langIdx >= (int)m_langs.size()) m_langIdx = 0;
         m_isDarkTheme = IsSystemDarkTheme();
         m_openAfterExt = config.ReadBool("OpenAfterExtract", true);
+        const bool ecoSaved = config.ReadBool("EcoMode", false);
+        ArkivCore::AdaptiveEngine::SetGlobalEcoMode(ecoSaved);
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
         if (w < 730) w = 730;
         if (h < 560) h = 560;
@@ -1631,6 +1633,7 @@ private:
         config.Write("LangIndex", (long)m_langIdx);
         config.Write("DarkTheme", m_isDarkTheme);
         config.Write("OpenAfterExtract", m_chkOpenAfterExt ? m_chkOpenAfterExt->GetValue() : m_openAfterExt);
+        config.Write("EcoMode", m_chkEcoMode ? m_chkEcoMode->GetValue() : ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
         if (!IsMaximized() && !IsIconized()) {
             wxSize sz = GetSize();
             config.Write("Width", (long)sz.GetWidth());
@@ -2556,7 +2559,6 @@ private:
         formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 8);
         formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 12);
         formBox->Add(delRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
-        formBox->Add(ecoRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
         formBox->Add(recRow, 0, wxEXPAND | wxLEFT | wxRIGHT, 4);
 
         vbox->AddSpacer(12);
@@ -3027,7 +3029,8 @@ private:
         vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
         vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
         vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
-        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 6);
+        vbox->Add(m_chkEcoMode, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
         vbox->Add(m_btnContextMenu, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
         vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 4);
         vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
@@ -3129,9 +3132,9 @@ private:
         if (m_btnGenPass) m_btnGenPass->SetLabel(L.btnGen);
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
         if (m_lblDeleteAfter) m_lblDeleteAfter->SetLabel(L.chkDeleteAfter);
-        if (m_lblEcoMode) {
-            m_lblEcoMode->SetLabel(Tr("الوضع الهادئ", "Eco Mode"));
-            m_lblEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
+        if (m_chkEcoMode) {
+            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU & RAM)"));
+            m_chkEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
                 "Reduces CPU and RAM usage so your device stays fast and quiet"));
         }
         if (m_lblRecovery) {
@@ -4823,7 +4826,7 @@ private:
         if (m_lblHashTitle) m_lblHashTitle->SetForegroundColour(m_colTextMuted);
         if (m_lblFilesCount) m_lblFilesCount->SetForegroundColour(m_colTextWhite);
         if (m_lblDeleteAfter) m_lblDeleteAfter->SetForegroundColour(m_colTextWhite);
-        if (m_lblEcoMode) m_lblEcoMode->SetForegroundColour(m_colTextWhite);
+        if (m_chkEcoMode) m_chkEcoMode->SetForegroundColour(m_colTextWhite);
         if (m_lblRecovery) m_lblRecovery->SetForegroundColour(m_colTextWhite);
         for (wxTextCtrl* t : { m_txtHashResult, m_txtHashMd5, m_txtHashCrc32, m_txtHashVerify }) {
             if (t) {
@@ -5406,6 +5409,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
