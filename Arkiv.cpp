@@ -501,9 +501,31 @@ public:
             }
         }
 
+        wxConfig qCfg("Arkiv");
+        const bool qDark = qCfg.ReadBool("DarkTheme", IsSystemDarkTheme());
+        const wxColour qBg = qDark ? wxColour(45, 49, 56) : wxColour(231, 237, 246);
+        const wxColour qFg = qDark ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
+        SetBackgroundColour(qBg);
+#ifdef _WIN32
+        if (HWND qHwnd = (HWND)GetHWND()) {
+            BOOL useDark = qDark ? TRUE : FALSE;
+            DwmSetWindowAttribute(qHwnd, 20, &useDark, sizeof(useDark));
+            DwmSetWindowAttribute(qHwnd, 19, &useDark, sizeof(useDark));
+            COLORREF capCol = RGB(qBg.Red(), qBg.Green(), qBg.Blue());
+            DwmSetWindowAttribute(qHwnd, 35, &capCol, sizeof(capCol));
+            DWORD cornerPref = 2;
+            DwmSetWindowAttribute(qHwnd, 33, &cornerPref, sizeof(cornerPref));
+        }
+#endif
         wxPanel* panel = new wxPanel(this);
+        panel->SetBackgroundColour(qBg);
         wxBoxSizer* box = new wxBoxSizer(wxVERTICAL);
         m_label = new wxStaticText(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_MIDDLE);
+        m_label->SetForegroundColour(qFg);
+        wxFont qFont = m_label->GetFont();
+        qFont.SetPointSize(10);
+        qFont.SetWeight(wxFONTWEIGHT_BOLD);
+        m_label->SetFont(qFont);
         m_gauge = new wxGauge(panel, wxID_ANY, 100, wxDefaultPosition, wxSize(-1, 16), wxGA_HORIZONTAL | wxGA_SMOOTH);
         box->AddStretchSpacer(1);
         box->Add(m_label, 0, wxEXPAND | wxLEFT | wxRIGHT, 20);
@@ -550,7 +572,15 @@ private:
             if (!wxFileExists(m_source)) { Fail(m_arabic ? wxString::FromUTF8("ملف الأرشيف غير موجود.") : wxString("The archive file no longer exists.")); return; }
             wxString out = dir;
             if (m_kind == Kind::ExtractTo) {
-                out = TrimTrailingSlash(dir) + wxFILE_SEP_PATH + wxString(arkiv::ArchiveBaseName(m_source.ToStdWstring()));
+                wxString baseOut = TrimTrailingSlash(dir) + wxFILE_SEP_PATH + wxString(arkiv::ArchiveBaseName(m_source.ToStdWstring()));
+                out = baseOut;
+                if (wxFileExists(out) && !wxDirExists(out)) {
+                    out = baseOut + "_extracted";
+                    int suffix = 2;
+                    while (wxFileExists(out) && !wxDirExists(out)) {
+                        out = baseOut + wxString::Format("_extracted_%d", suffix++);
+                    }
+                }
                 if (!wxDirExists(out)) wxFileName::Mkdir(out, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
             }
             out = TrimTrailingSlash(out);
@@ -1622,6 +1652,8 @@ private:
         m_openAfterExt = config.ReadBool("OpenAfterExtract", true);
         const bool ecoSaved = config.ReadBool("EcoMode", false);
         ArkivCore::AdaptiveEngine::SetGlobalEcoMode(ecoSaved);
+        const bool ecoSaved = config.ReadBool("EcoMode", false);
+        ArkivCore::AdaptiveEngine::SetGlobalEcoMode(ecoSaved);
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
         if (w < 730) w = 730;
         if (h < 560) h = 560;
@@ -1633,6 +1665,7 @@ private:
         config.Write("LangIndex", (long)m_langIdx);
         config.Write("DarkTheme", m_isDarkTheme);
         config.Write("OpenAfterExtract", m_chkOpenAfterExt ? m_chkOpenAfterExt->GetValue() : m_openAfterExt);
+        config.Write("EcoMode", m_chkEcoMode ? m_chkEcoMode->GetValue() : ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
         config.Write("EcoMode", m_chkEcoMode ? m_chkEcoMode->GetValue() : ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
         if (!IsMaximized() && !IsIconized()) {
             wxSize sz = GetSize();
@@ -2974,11 +3007,20 @@ private:
         langRow->Add(m_lblSetLang, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         langRow->Add(m_choiceLang, 0, wxALIGN_CENTER_VERTICAL);
 
-        // Checkbox & Context Menu
+        // Checkboxes & Context Menu
         m_chkOpenAfterExt = new wxCheckBox(page, wxID_ANY, "");
         m_chkOpenAfterExt->SetForegroundColour(m_colTextWhite);
         m_chkOpenAfterExt->SetFont(lblFont);
         m_chkOpenAfterExt->SetValue(m_openAfterExt);
+
+        m_chkEcoMode = new wxCheckBox(page, wxID_ANY, "");
+        m_chkEcoMode->SetForegroundColour(m_colTextWhite);
+        m_chkEcoMode->SetFont(lblFont);
+        m_chkEcoMode->SetValue(ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
+        m_chkEcoMode->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) {
+            ArkivCore::AdaptiveEngine::SetGlobalEcoMode(e.IsChecked());
+            SaveSettings();
+            });
 
         m_btnContextMenu = CreateStyledButton(page, ID_CHK_CTX, "", m_ctxMenuEnabled ? wxColour(46, 125, 50) : m_colBtnGray, wxSize(360, 38));
         UpdateContextButtonStyle();
@@ -5409,6 +5451,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
