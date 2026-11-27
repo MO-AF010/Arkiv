@@ -319,11 +319,11 @@ namespace ArkivCore {
 
             sei.fMask = SEE_MASK_NOCLOSEPROCESS;
             sei.lpVerb = L"runas";
-            sei.lpFile = L"cmd.exe";
+            sei.lpFile = L"powershell.exe";
 
 
 
-            wxString cmdParams = "/c \"" + batPath + "\"";
+            wxString cmdParams = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command \"& cmd.exe /c '\"" + batPath + "\"'\"";
             sei.lpParameters = cmdParams.wc_str();
 
 
@@ -371,5 +371,6 @@ namespace ArkivCore {
 };
 
 } // namespace ArkivCore
+
 
 
