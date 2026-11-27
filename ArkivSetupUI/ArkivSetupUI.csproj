@@ -1,17 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <Nullable>enable</Nullable>
-    <ApplicationIcon>..\Assets\windows\arkiv.ico</ApplicationIcon>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>ArkivSetup</AssemblyName>
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>false</SelfContained>
-  </PropertyGroup>
-  <ItemGroup>
-    <Resource Include="..\Assets\png\arkiv-256.png" Link="arkiv-256.png" />
-    <EmbeddedResource Include="..\installer\ArkivSetup-1.3.0.exe" Link="ArkivSetupCore.exe" />
-  </ItemGroup>
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net8.0-windows</TargetFramework>
+		<UseWPF>true</UseWPF>
+		<Nullable>enable</Nullable>
+		<ApplicationIcon>..\Assets\windows\arkiv.ico</ApplicationIcon>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<AssemblyName>ArkivSetup</AssemblyName>
+		<PublishSingleFile>true</PublishSingleFile>
+		<SelfContained>false</SelfContained>
+	</PropertyGroup>
+	<ItemGroup>
+		<Resource Include="..\Assets\png\arkiv-256.png" Link="arkiv-256.png" />
+		<EmbeddedResource Include="..\installer\ArkivSetup-1.4.0.exe" Link="ArkivSetupCore.exe" />
+	</ItemGroup>
 </Project>
