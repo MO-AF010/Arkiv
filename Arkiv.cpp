@@ -502,7 +502,7 @@ public:
         }
 
         wxConfig qCfg("Arkiv");
-        const bool qDark = qCfg.ReadBool("DarkTheme", IsSystemDarkTheme());
+        const bool qDark = qCfg.ReadBool("DarkTheme", true);
         const wxColour qBg = qDark ? wxColour(45, 49, 56) : wxColour(231, 237, 246);
         const wxColour qFg = qDark ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
         SetBackgroundColour(qBg);
@@ -1652,8 +1652,7 @@ private:
         m_openAfterExt = config.ReadBool("OpenAfterExtract", true);
         const bool ecoSaved = config.ReadBool("EcoMode", false);
         ArkivCore::AdaptiveEngine::SetGlobalEcoMode(ecoSaved);
-        const bool ecoSaved = config.ReadBool("EcoMode", false);
-        ArkivCore::AdaptiveEngine::SetGlobalEcoMode(ecoSaved);
+        
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
         if (w < 730) w = 730;
         if (h < 560) h = 560;
@@ -5451,6 +5450,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
