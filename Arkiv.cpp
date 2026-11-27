@@ -2574,7 +2574,7 @@ private:
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
         const wxString currentVer = "1.4.0";
-        wxDialog dlg(this, wxID_ANY, Tr("تحديث Arkiv", "Update Arkiv"),
+        wxDialog dlg(this, wxID_ANY, Tr("‫تحديث Arkiv‬", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
         dlg.SetBackgroundColour(m_colBgDark);
@@ -2611,7 +2611,7 @@ private:
         btnInstall->Hide();
 
         FlatButton* btnEngineUpdate = CreateStyledButton(panel, wxID_ANY,
-            Tr("تحديث محرك 7Z-Zstd", "Update 7Z-Zstd Engine"),
+            Tr("‫تحديث محرك 7Z-Zstd‬", "Update 7Z-Zstd Engine"),
             wxColour(46, 125, 50), wxSize(165, 34));
 
         FlatButton* btnClose = CreateStyledButton(panel, wxID_CANCEL,
@@ -2987,7 +2987,7 @@ private:
         m_lblHashTitle->SetFont(lblFont);
 
         wxBoxSizer* hashRow = new wxBoxSizer(wxHORIZONTAL);
-        m_btnCalcHash = CreateStyledButton(page, ID_CALC_HASH, "", m_colBtnGray, wxSize(195, 36));
+        m_btnCalcHash = CreateStyledButton(page, ID_CALC_HASH, "", m_colBtnGray, wxSize(215, 36));
         m_btnCalcHash->SetBitmap(GrayIcon("shield"));
         m_txtHashResult = CreateStyledInput(page, wxTE_READONLY | wxTE_LEFT);
         m_txtHashResult->SetHint("SHA-256");
@@ -5406,6 +5406,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
