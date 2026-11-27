@@ -2688,14 +2688,26 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                 }                wxTheApp->CallAfter([this, aliveDlg, btnEngineUpdate, lblMsg, gauge, panel, info, updated, err]() {
                     if (!aliveDlg->load()) return;
                     gauge->SetValue(100);
-                    btnEngineUpdate->Enable(true);
+                    const wxString doneLbl = Tr("\u202Bمحرك 7Z-Zstd محدّث ✓\u202C", "7Z-Zstd Engine Up to Date ✓");
                     if (!info.updateAvailable) {
-                        lblMsg->SetLabel(Tr("محرك الضغط محدث بالفعل: ", "Engine is up to date: ") + info.localVersion);
+                        gauge->Hide();
+                        btnEngineUpdate->SetLabel(doneLbl);
+                        StyleGrayButton(btnEngineUpdate);
+                        btnEngineUpdate->Enable(false);
+                        lblMsg->SetLabel(Tr("محرك الضغط محدّث بالفعل على أحدث إصدار مستقر: ", "Engine is already up to date: ") + info.localVersion);
                     }
                     else if (updated) {
-                        lblMsg->SetLabel(Tr("تم تحديث المحرك ذرّياً بنجاح إلى ", "Engine atomically updated to ") + info.latestVersion);
+                        wxConfig engCfg("Arkiv");
+                        engCfg.Write("EngineLatestTag", info.latestVersion);
+                        engCfg.Flush();
+                        gauge->Hide();
+                        btnEngineUpdate->SetLabel(doneLbl);
+                        StyleGrayButton(btnEngineUpdate);
+                        btnEngineUpdate->Enable(false);
+                        lblMsg->SetLabel(Tr("تم تحديث المحرك بنجاح إلى ", "Engine updated successfully to ") + info.latestVersion);
                     }
                     else {
+                        btnEngineUpdate->Enable(true);
                         lblMsg->SetLabel(Tr("فشل تحديث المحرك (تم استرجاع النسخة الأصلية): ", "Engine update failed (original restored): ") + err);
                     }
                     panel->Layout();
@@ -5444,6 +5456,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 

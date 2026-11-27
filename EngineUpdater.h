@@ -146,7 +146,11 @@ namespace ArkivCore {
             if (!info.downloadUrl.IsEmpty() && !info.latestVersion.IsEmpty()) {
                 wxString cleanTag = info.latestVersion;
                 if (cleanTag.StartsWith("v") || cleanTag.StartsWith("V")) cleanTag = cleanTag.Mid(1);
-                if (!info.hasZstdSupport || !info.localVersion.Contains(cleanTag)) {
+                wxString baseVer = cleanTag.BeforeFirst('-');
+                wxConfig engCfg("Arkiv");
+                wxString savedTag = engCfg.Read("EngineLatestTag", "");
+                bool alreadyInstalled = (savedTag == info.latestVersion) || (!baseVer.IsEmpty() && info.localVersion.Contains(baseVer));
+                if (!info.hasZstdSupport || !alreadyInstalled) {
                     info.updateAvailable = true;
                 }
             }
@@ -371,6 +375,7 @@ namespace ArkivCore {
 };
 
 } // namespace ArkivCore
+
 
 
 
