@@ -2577,15 +2577,9 @@ private:
             };
 
         wxBoxSizer* delRow = makeCleanCheck(m_chkDeleteAfter, m_lblDeleteAfter);
-        wxBoxSizer* ecoRow = makeCleanCheck(m_chkEcoMode, m_lblEcoMode);
         wxBoxSizer* recRow = makeCleanCheck(m_chkRecovery, m_lblRecovery);
         m_chkRecovery->SetValue(false); // Optional: off by default
-
-        m_chkEcoMode->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) {
-            ArkivCore::AdaptiveEngine::SetGlobalEcoMode(e.IsChecked());
-            });
-
-        formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
+formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 8);
@@ -5450,6 +5444,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
