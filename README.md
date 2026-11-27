@@ -1,97 +1,67 @@
-﻿# Arkiv â€” Modern Cross-Platform Archive Manager
+﻿# Arkiv — Modern, Ultra-Fast Archive Manager for Windows (v1.4.0)
 
-**Arkiv** is a fast, lightweight, native C++ archive manager built with **wxWidgets** and powered by **7-Zip**, designed for **Windows**, **macOS**, and **Linux**.
-
----
-
-## Key Features
-
-- **Wide Format Support:**
-  - **Extract (30+ formats):** `7Z`, `ZIP`, `RAR`, `ISO`, `TAR`, `GZ`, `BZ2`, `XZ`, `WIM`, `CAB`, `ARJ`, `ZST`, `LZMA`, `RPM`, `DEB`, `DMG`, `VHD`, `VHDX`, `IMG`, and multi-volume archives (`.001`, `.part1.rar`).
-  - **Compress (9 profiles):** `7Z (Ultra / Fast)`, `ZIP (Standard / Ultra)`, `WIM`, `TAR`, `GZIP`, `BZIP2`, and `XZ`.
-- **Multi-Volume (Split) Archives:** Split large archives into custom MB volumes and automatically merge parts during extraction.
-- **Enterprise Security:**
-  - **AES-256 Encryption** with header encryption (`-mhe=on` for 7Z) and built-in strong password generator.
-  - **Built-in SHA-256 File Checksum Tool** with real-time progress.
-- **Native OS Integration:**
-  - **Windows 11 & 10:** Native modern Explorer context menu (`ArkivShell.dll` sparse MSIX package), native system file icons, dark/light title bars, and drag-and-drop.
-  - **macOS & Linux:** Native `.app` bundle, `.desktop` file associations, and `hicolor` system icons.
-- **Multilingual & RTL Ready:** Full support for **8 languages** (including native Right-to-Left Arabic UI) and automatic Dark/Light themes.
+**Arkiv** is a lightweight, native C++ (wxWidgets) archive manager built for speed, data integrity, and modern Windows 11/10 workflows—powered by **7-Zip-zstd** and hardware-adaptive multi-threading.
 
 ---
 
-## Build & Packaging Instructions
+## Key Features (v1.4.0)
 
-### 1. Windows (Visual Studio / CMake + Inno Setup)
+* **Atomic Archive Operations**: Writes archives to a staging `.arkiv.tmp` file and atomically commits upon completion, preventing corrupted archives during sudden power loss or cancellation.
+* **100% Post-Compression Integrity Audit**: Automatically verifies archive integrity (`7z t`) before finalizing or touching original source files.
+* **Optional Recovery Record (5% Parity Protection)**: Generates `.arkrec` parity recovery records to protect critical archives against partial corruption and bad sectors.
+* **Secure Wipe & Memory Hardening**: Overwrites source files with random data and zeros before deletion when Secure Delete is enabled; auto-clears generated passwords from the clipboard after 30 seconds and wipes sensitive buffers from RAM (`SecureZeroMemory`).
 
-**Prerequisites:**
-- Visual Studio 2022 (C++ Desktop workload) + `vcpkg` (`wxwidgets:x64-windows-static`)
-- Windows 10/11 SDK (`makeappx.exe` & `signtool.exe`)
-- [Inno Setup 6.3+](https://jrsoftware.org)
 
-**Steps:**
-1. Configure and build the `x64-release` preset:
-   ```powershell
-   cmake --preset x64-release
-   cmake --build --preset x64-release
-   ```
-2. Pack and sign the Windows 11 Explorer context-menu package:
-   ```powershell
-   .\Build-ShellPackage.ps1
-   ```
-3. Compile **`Arkiv.iss`** using **Inno Setup Compiler** to generate:
-   `installer\ArkivSetup-1.1.0.exe`
 
----
+* **Multi-Algorithm Checksum & Hash Verifier**: Computes **SHA-256**, **MD5**, and **CRC32** in a single pass for both external files and entries inside archives, with instant hash match verification.
+* **Drag-out Extraction & Add to Existing Archive**: Drag selected files or folders directly from Arkiv into Windows Explorer or the Desktop, and add new files/folders directly into existing `.7z`, `.zip`, `.tar`, or `.wim` archives.
+* **Interactive Mutual Preview & Smart Size Estimation**: Resizable split-pane archive browser with instant image/code/text preview and smart pre-compression size estimation (including **7Z - Zstd Turbo**).
+*
 
-### 2. Linux (Ubuntu / Debian)
 
-**Prerequisites:**
-```bash
-sudo apt update
-sudo apt install -y build-essential cmake libwxgtk3.2-dev 7zip dpkg-dev
-```
 
-**Build `.deb` Package:**
-```bash
-chmod +x packaging/linux/build-linux.sh
-./packaging/linux/build-linux.sh
-```
-Output package: `installer/arkiv_1.1.0_amd64.deb`
+ **Atomic Engine Updater**: Built-in one-click **7-Zip-zstd** stable release checker and atomic updater with UAC elevation support and automatic rollback.
+* **Windows 11 Context Menu & Multi-Language UI**: Native Windows 11 sparse shell extension (`Extract Here`, `Extract to folder`, `Compress`), Dark/Light themes, and full RTL/LTR support (Arabic, English, French, Spanish, German, Turkish, Russian, Chinese, and more).
 
----
+-
 
-### 3. macOS (Apple Silicon & Intel)
 
-**Prerequisites:**
-```bash
-brew install cmake wxwidgets sevenzip
-```
+--
 
-**Build `.app` & `.dmg` Installer:**
-```bash
-chmod +x packaging/macos/build-macos.sh
-./packaging/macos/build-macos.sh
-```
-Output image: `installer/Arkiv-1.1.0.dmg`
+## Supported Formats
+
+|
+
+
+
+ Operation | Formats |
+| :--- | :--- |
+| **Compress & Create** | `7Z` (Ultra, Fast, Zstd Turbo), `ZIP` (Standard, Ultra, AES-256), `WIM`, `TAR`, `GZIP`, `BZIP2`, `XZ`, `ZSTD` |
+|
+
+
+ **Extract & Browse** | `7Z`, `ZIP`, `RAR`, `ISO`, `TAR`, `GZ`, `XZ`, `BZ2`, `ZST`, `WIM`, `CAB`, `ARJ`, `LZH`, `VHD`, `VHDX`, `DMG`, `IMG`, `UDF`, `SQUASHFS`, and split volumes (`.001`) |
 
 ---
 
-## Project Structure
 
-```text
-Arkiv/
-â”œâ”€â”€ Arkiv.cpp                 # Main cross-platform wxWidgets application
-â”œâ”€â”€ Arkiv.h                   # Application declarations
-â”œâ”€â”€ ArkivFormats.h            # Shared archive extensions & multi-volume parser
-â”œâ”€â”€ Arkiv.rc                  # Windows application resources & icon
-â”œâ”€â”€ ArkivShell.cpp / .def     # Windows 11 IExplorerCommand shell extension
-â”œâ”€â”€ AppxManifest.xml          # Windows 11 sparse package manifest
-â”œâ”€â”€ Build-ShellPackage.ps1    # MSIX packaging & signing script
-â”œâ”€â”€ Arkiv.iss                 # Inno Setup Windows installer script
-â”œâ”€â”€ CMakeLists.txt            # Cross-platform CMake build configuration
-â”œâ”€â”€ Assets/                   # Icons (ico, icns, png, hicolor) & 7z engine
-â””â”€â”€ packaging/
-    â”œâ”€â”€ linux/                # arkiv.desktop & .deb build script
-    â””â”€â”€ macos/                # .dmg build script
-```
+
+
+## المميزات الرئيسية (الإصدار 1.4.0)
+
+*
+
+
+ **العمليات الذرّية الآمنة (`Atomic Operations`)**: كتابة الأرشيف في ملف مؤقت واعتماده ذرّياً عند الاكتمال لمنع تلف الملفات عند انقطاع الكهرباء أو الإلغاء المفاجئ.
+* **تدقيق السلامة التلقائي 100%**: فحص سلامة الأرشيف تلقائياً بعد الضغط قبل اعتماد الملف النهائي أو المساس بالملفات الأصلية.
+*
+
+ **تأمين للاسترجاع (`Recovery Record 5%`)**: إنشاء سجل حماية اختياري لإصلاح الأرشيفات المهمة عند تلف القطاعات.
+* **الحذف الآمن وتأمين الذاكرة (`Secure Wipe`)**: الكتابة العشوائية والصفرية فوق الملفات الأصلية قبل حذفها، ومسح كلمات المرور المولّدة تلقائياً من الحافظة بعد 30 ثانية وتصفيرها من الذاكرة.
+*
+
+ **فاحص البصمات الرقمية المتعدد (`SHA-256 / MD5 / CRC32`)**: حساب البصمات الثلاث في تمريرة واحدة للملفات الخارجية والملفات داخل الأرشيف مع مطابقة فورية.
+* **السحب المباشر للاستخراج والإضافة لأرشيف قائم**: سحب الملفات والمجلدات من المعاينة وإفلاتها مباشرةً في مستكشف ويندوز، وإضافة ملفات جديدة لأرشيف قائم بضغطة زر.
+*
+
+ **تحديث ذرّي لمحرك `7-Zip-zstd`**: فحص وتحديث المحرك إلى آخر إصدار مستقر بضغطة زر مع استرجاع تلقائي آمن عند الفشل.
