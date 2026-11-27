@@ -2766,7 +2766,7 @@ private:
         std::thread([this, aliveDlg, currentVer, &downloadUrl, btnInstall, lblMsg, gauge, panel]() {
             std::string json;
             wxString latestTag, foundUrl;
-            if (ArkivCore::EngineUpdater::FetchGithubLatest(L"/repos/abudoma87-cloud/Arkiv/releases/latest", json)) {
+            if (ArkivCore::EngineUpdater::FetchGithubLatest(L"/repos/MO-AF010/Arkiv/releases/latest", json)) {
                 size_t tagPos = json.find("\"tag_name\"");
                 if (tagPos != std::string::npos) {
                     size_t q1 = json.find('"', json.find(':', tagPos) + 1);
@@ -5406,6 +5406,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
