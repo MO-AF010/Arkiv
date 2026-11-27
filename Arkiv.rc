@@ -1,1 +1,2 @@
-IDI_ICON1 ICON "Assets/windows/arkiv.ico"
+#define IDI_ICON1 101
+IDI_ICON1 ICON "Assets\\windows\\arkiv.ico"

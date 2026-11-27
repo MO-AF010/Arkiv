@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Arkiv
+Comment=File compression and extraction
+Exec=arkiv
+Icon=arkiv
+Terminal=false
+Type=Application
+Categories=Utility;Archiving;

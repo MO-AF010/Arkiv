@@ -17,9 +17,9 @@ namespace ArkivSetupUI
         // ---------- Language ----------
 
         /// <summary>Windows display language, e.g. "ar", "en", "fr".</summary>
-        public static string LanguageCode => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        public static string LanguageCode => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
 
-        public static bool IsRtl => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+        public static bool IsRtl => CultureInfo.InstalledUICulture.TextInfo.IsRightToLeft;
 
         /// <summary>
         /// Index of the combo item that matches the Windows language.
@@ -29,8 +29,8 @@ namespace ArkivSetupUI
         public static int FindLanguageIndex(ComboBox combo)
         {
             string code = LanguageCode;
-            string native = CultureInfo.CurrentUICulture.NativeName;       // "العربية (الأردن)"
-            string nativeLang = CultureInfo.CurrentUICulture.Parent.NativeName; // "العربية"
+            string native = CultureInfo.InstalledUICulture.NativeName;
+            string nativeLang = CultureInfo.InstalledUICulture.Parent.NativeName;
             int english = -1;
 
             for (int i = 0; i < combo.Items.Count; i++)
@@ -74,46 +74,58 @@ namespace ArkivSetupUI
         public static void Attach(Window w)
         {
             Apply(w);
+            w.SourceInitialized += (s, e) => ApplyTitleBar(w, IsDark());
 
             UserPreferenceChangedEventHandler handler = (s, e) =>
             {
                 if (e.Category == UserPreferenceCategory.General)
-                    w.Dispatcher.BeginInvoke(new Action(() => Apply(w)));
+                    w.Dispatcher.Invoke(() => Apply(w));
             };
             SystemEvents.UserPreferenceChanged += handler;
             w.Closed += (s, e) => SystemEvents.UserPreferenceChanged -= handler;
-
-            w.SourceInitialized += (s, e) => ApplyTitleBar(w, IsDark());
         }
 
         public static void Apply(Window w)
         {
             bool dark = IsDark();
-
-            // Brushes (all XAML uses DynamicResource, so the UI updates immediately)
-            SetBrush(w, "WindowBgBrush", dark ? "#202633" : "#E9ECF8");
-            SetBrush(w, "BarBgBrush", dark ? "#2B2B2B" : "#F1F3FB");
-            SetBrush(w, "BarBorderBrush", dark ? "#3C4048" : "#B5C0D7");
-            SetBrush(w, "PrimaryTextBrush", dark ? "#F5F7FB" : "#091532");
-            SetBrush(w, "SecondaryTextBrush", dark ? "#C9D1DE" : "#1E293B");
-            SetBrush(w, "ComboBgBrush", dark ? "#2F333B" : "#F4F5FE");
-            SetBrush(w, "ComboBorderBrush", dark ? "#4B515D" : "#B5C0D7");
-            SetBrush(w, "PopupBgBrush", dark ? "#2B2E35" : "#FFFFFF");
-            SetBrush(w, "CancelBorderBrush", dark ? "#4B515D" : "#B5C0D7");
-            w.Resources["CancelBgBrush"] = new LinearGradientBrush(
-                Hex(dark ? "#3A3E46" : "#F0F2FC"),
-                Hex(dark ? "#2F3239" : "#E6E9F7"),
-                new Point(0, 0), new Point(0, 1));
-
-            // Right-hand silky background
-            SetStop(w, "GsRight1", dark ? "#1B2230" : "#E4E8F6");
-            SetStop(w, "GsRight2", dark ? "#272F42" : "#F8F9FE");
-            SetStop(w, "GsRight3", dark ? "#171D2A" : "#E6E9F7");
-            SetStop(w, "GsRib1A", dark ? "#36435E" : "#FFFFFF");
-            SetStop(w, "GsRib1B", dark ? "#1D2638" : "#D3DBF1");
-            SetStop(w, "GsRib2A", dark ? "#2A3652" : "#CFD8F0");
-            SetStop(w, "GsRib2B", dark ? "#3B4B6B" : "#FFFFFF");
-
+            if (dark)
+            {
+                SetBrush(w, "WindowBgBrush", "#131822");
+                SetBrush(w, "BarBgBrush", "#0F131B");
+                SetBrush(w, "BarBorderBrush", "#263042");
+                SetBrush(w, "PrimaryTextBrush", "#FFFFFF");
+                SetBrush(w, "SecondaryTextBrush", "#D6E0F0");
+                SetBrush(w, "RibbonBrush1", "#223049");
+                SetBrush(w, "RibbonBrush2", "#1B263B");
+                SetBrush(w, "ComboBgBrush", "#1E2532");
+                SetBrush(w, "ComboBorderBrush", "#364359");
+                SetBrush(w, "PopupBgBrush", "#1A202C");
+                SetBrush(w, "CancelBorderBrush", "#364359");
+                w.Resources["CancelBgBrush"] = new LinearGradientBrush(
+                    Hex("#252D3D"), Hex("#1A202C"), new Point(0, 0), new Point(0, 1));
+                SetStop(w, "GsRight1", "#111620");
+                SetStop(w, "GsRight2", "#171E2C");
+                SetStop(w, "GsRight3", "#10151F");
+            }
+            else
+            {
+                SetBrush(w, "WindowBgBrush", "#EAF0FF");
+                SetBrush(w, "BarBgBrush", "#F6F8FF");
+                SetBrush(w, "BarBorderBrush", "#A9B8D5");
+                SetBrush(w, "PrimaryTextBrush", "#071B45");
+                SetBrush(w, "SecondaryTextBrush", "#142C57");
+                SetBrush(w, "RibbonBrush1", "#FFFFFF");
+                SetBrush(w, "RibbonBrush2", "#C9DBFF");
+                SetBrush(w, "ComboBgBrush", "#F8FAFF");
+                SetBrush(w, "ComboBorderBrush", "#9EAFD0");
+                SetBrush(w, "PopupBgBrush", "#FFFFFF");
+                SetBrush(w, "CancelBorderBrush", "#9EAFD0");
+                w.Resources["CancelBgBrush"] = new LinearGradientBrush(
+                    Hex("#FFFFFF"), Hex("#E8EDFA"), new Point(0, 0), new Point(0, 1));
+                SetStop(w, "GsRight1", "#DFE6F8");
+                SetStop(w, "GsRight2", "#FAFBFF");
+                SetStop(w, "GsRight3", "#E5EBF8");
+            }
             ApplyTitleBar(w, dark);
         }
 
@@ -138,7 +150,6 @@ namespace ArkivSetupUI
             IntPtr hwnd = new WindowInteropHelper(w).Handle;
             if (hwnd == IntPtr.Zero) return;
             int v = dark ? 1 : 0;
-            // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE (Win10 20H1+ / Win11), 19 = older Win10 builds
             if (DwmSetWindowAttribute(hwnd, 20, ref v, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, 19, ref v, sizeof(int));
         }

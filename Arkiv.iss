@@ -1,4 +1,4 @@
-; ============================================================
+﻿; ============================================================
 ;  Arkiv installer (Inno Setup 6.3 or newer)  -  port of Arkiva.iss for the C++/CMake build.
 ;  Put this file in the project folder (next to CMakeLists.txt).
 ;  Before compiling:
@@ -8,7 +8,7 @@
 
 #define AppName "Arkiv"
 #define AppVersion "1.3.0"
-#define AppPublisher "MO-AF Al-Ammari"
+#define AppPublisher "Arkiv"
 #define AppExe "Arkiv.exe"
 #define BuildDir "out\build\x64-release"
 
@@ -16,6 +16,7 @@
 AppId={{B6E2C0D4-5A31-4C7B-9E0F-4A1D7C2E8F10}
 AppName={#AppName}
 AppVersion={#AppVersion}
+AppVerName={#AppName}
 AppPublisher={#AppPublisher}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
@@ -35,6 +36,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ChangesAssociations=yes
 CloseApplications=yes
 RestartApplications=no
+
 
 
 [Languages]
@@ -147,16 +149,30 @@ begin
   end;
 end;
 
+function SendMessageTimeout(hWnd: HWND; Msg: UINT; wParam: LongInt; lParam: String;
+  fuFlags: UINT; uTimeout: UINT; var lpdwResult: DWORD): LongInt;
+  external 'SendMessageTimeoutW@user32.dll stdcall';
+
 procedure RegisterAssociations;
 var
-  Exts, Ext, Exe: String;
+  Exts, Ext, Exe, RiskList: String;
+  Res: Integer;
+  MsgRes: DWORD;
 begin
   Exe := ExpandConstant('{app}\{#AppExe}');
 
   RegWriteStringValue(HKLM, 'Software\Classes\' + ProgId, '', 'Arkiv Archive');
+  RegWriteDWordValue(HKLM, 'Software\Classes\' + ProgId, 'EditFlags', $00010000);
   RegWriteStringValue(HKLM, 'Software\Classes\' + ProgId + '\DefaultIcon', '',
     ArchiveIconPath + ',0');
   RegWriteStringValue(HKLM, 'Software\Classes\' + ProgId + '\shell\open\command', '',
+    '"' + Exe + '" "%1"');
+
+  RegWriteStringValue(HKLM, 'Software\Classes\Applications\{#AppExe}', 'FriendlyAppName', 'Arkiv');
+  RegWriteDWordValue(HKLM, 'Software\Classes\Applications\{#AppExe}', 'EditFlags', $00010000);
+  RegWriteStringValue(HKLM, 'Software\Classes\Applications\{#AppExe}\DefaultIcon', '',
+    ArchiveIconPath + ',0');
+  RegWriteStringValue(HKLM, 'Software\Classes\Applications\{#AppExe}\shell\open\command', '',
     '"' + Exe + '" "%1"');
 
   RegWriteStringValue(HKLM, 'Software\Arkiv\Capabilities', 'ApplicationName', 'Arkiv');
@@ -165,14 +181,37 @@ begin
   RegWriteStringValue(HKLM, 'Software\RegisteredApplications', 'Arkiv',
     'Software\Arkiv\Capabilities');
 
+  RiskList := '';
+  RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
+    'ModRiskFileTypes', RiskList);
+  if (RiskList <> '') and (Copy(RiskList, Length(RiskList), 1) <> ';') then
+    RiskList := RiskList + ';';
+
   Exts := ArchiveExts;
   while Exts <> '' do
   begin
     Ext := NextToken(Exts);
     RegWriteStringValue(HKLM, 'Software\Arkiv\Capabilities\FileAssociations', Ext, ProgId);
     RegWriteStringValue(HKLM, 'Software\Classes\' + Ext + '\OpenWithProgids', ProgId, '');
+    if Pos(Lowercase(Ext) + ';', Lowercase(RiskList)) = 0 then
+      RiskList := RiskList + Lowercase(Ext) + ';';
   end;
+
+
+  RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
+    'ModRiskFileTypes', RiskList);
+  RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
+    'LowRiskFileTypes', RiskList);
+  RegWriteStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
+    'ModRiskFileTypes', RiskList);
+  RegWriteStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
+    'LowRiskFileTypes', RiskList);
+
+    SendMessageTimeout($FFFF, $001A, 0, 'Policy', $0002, 2000, MsgRes);
+  Exec('ie4uinit.exe', '-show', '', SW_HIDE, ewNoWait, Res);
 end;
+
+
 
 procedure RemoveUserLevelVerbs;
 var
@@ -201,6 +240,7 @@ begin
   end;
 end;
 
+
 procedure RemoveMachineLevelEntries;
 var
   Exts, Ext: String;
@@ -221,6 +261,7 @@ begin
   end;
 
   RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\' + ProgId);
+  RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\Applications\{#AppExe}');
   RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Arkiv');
   RegDeleteValue(HKLM, 'Software\RegisteredApplications', 'Arkiv');
 end;
@@ -245,6 +286,7 @@ begin
       RegisterAssociations;
   end;
 end;
+
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin

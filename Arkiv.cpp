@@ -1,5 +1,6 @@
-#include <wx/wx.h>
+﻿#include <wx/wx.h>
 #include <wx/simplebook.h>
+#include <wx/splitter.h>
 #include <wx/gauge.h>
 #include <wx/config.h>
 #include <wx/stdpaths.h>
@@ -66,9 +67,6 @@
 #include <wx/cmdline.h>
 extern char** environ;
 #endif
-
-
-
 
 
 static wxString QuoteArg(const wxString& value) {
@@ -482,7 +480,7 @@ static SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString&
 
 class ArkivQuickJobFrame : public wxFrame {
 public:
-    enum class Kind { ExtractHere, ExtractTo, QuickCompress };
+    enum class Kind { ExtractHere, ExtractTo, QuickCompress7z, QuickCompressZip };
 
     ArkivQuickJobFrame(Kind kind, const wxString& source)
         : wxFrame(nullptr, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(440, 150),
@@ -516,7 +514,7 @@ public:
         if (m_arabic) { SetLayoutDirection(wxLayout_RightToLeft); panel->SetLayoutDirection(wxLayout_RightToLeft); }
 
         wxFileName fn(source);
-        const wxString verb = (kind == Kind::QuickCompress)
+        const wxString verb = (kind == Kind::QuickCompress7z || kind == Kind::QuickCompressZip)
             ? (m_arabic ? wxString::FromUTF8("جاري الضغط: ") : wxString("Compressing: "))
             : (m_arabic ? wxString::FromUTF8("جاري فك الضغط: ") : wxString("Extracting: "));
         m_label->SetLabel(verb + fn.GetFullName());
@@ -541,9 +539,12 @@ private:
     void StartJob(const wxString& password) {
         const wxString dir = wxFileName(m_source).GetPath();
         wxString args;
-        if (m_kind == Kind::QuickCompress) {
+        if (m_kind == Kind::QuickCompress7z || m_kind == Kind::QuickCompressZip) {
             if (!wxFileExists(m_source) && !wxDirExists(m_source)) { Fail(m_arabic ? wxString::FromUTF8("المصدر المحدد غير موجود.") : wxString("The selected item no longer exists.")); return; }
-            args = "a -t7z -mx=9 -y -bsp1 " + QuoteArg(m_source + ".7z") + " " + QuoteArg(m_source);
+            if (m_kind == Kind::QuickCompress7z)
+                args = "a -t7z -mx=9 -y -bsp1 " + QuoteArg(m_source + ".7z") + " " + QuoteArg(m_source);
+            else
+                args = "a -tzip -mx=9 -y -bsp1 " + QuoteArg(m_source + ".zip") + " " + QuoteArg(m_source);
         }
         else {
             if (!wxFileExists(m_source)) { Fail(m_arabic ? wxString::FromUTF8("ملف الأرشيف غير موجود.") : wxString("The archive file no longer exists.")); return; }
@@ -570,12 +571,13 @@ private:
     }
 
 
+
     void OnJobDone(const SevenZipResult& r) {
         m_running = false;
         if (r.launchError == 0 && r.exitCode == 0) { Close(true); return; }
 
         const wxString text = Utf8OrRaw(r.output);
-        const bool needsPassword = (r.launchError == 0) && m_kind != Kind::QuickCompress &&
+        const bool needsPassword = (r.launchError == 0) && (m_kind != Kind::QuickCompress7z && m_kind != Kind::QuickCompressZip) &&
             LooksLikePasswordError(text);
         if (needsPassword && m_attempts < 3) {
             ++m_attempts;
@@ -597,6 +599,7 @@ private:
             Fail((m_arabic ? wxString::FromUTF8("فشلت العملية.\n") : wxString("Operation failed.\n")) +
                 wxString::Format("7-Zip exit code: %lu\n\n", (unsigned long)r.exitCode) + CleanOutputTail(r.output));
     }
+
 
     void Fail(const wxString& message) {
         wxMessageBox(message, "Arkiv", wxICON_ERROR, this);
@@ -819,6 +822,7 @@ protected:
 
 
     void OnDrawBackground(wxDC& dc, const wxRect& rect, int item, int flags) const override {
+        (void)item;
         const bool isControl = (flags & wxODCB_PAINTING_CONTROL) != 0;
         const bool isSelected = !isControl && ((flags & wxODCB_PAINTING_SELECTED) != 0);
 
@@ -836,19 +840,22 @@ protected:
     }
 };
 
+
 class ArkivFrame : public wxFrame {
 public:
 #define wxMessageBox ArkivMsgBox
     ArkivFrame()
-        : wxFrame(nullptr, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(780, 600),
+        : wxFrame(nullptr, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(620, 455),
             wxDEFAULT_FRAME_STYLE | wxCLIP_CHILDREN) {
         InitLanguages();
         LoadSettings();
         m_ctxMenuEnabled = QueryContextMenuInstalled();
         InitColors();
+        SetBackgroundColour(m_colBgDark);
         BuildInterface();
-        SetMinSize(wxSize(610, 535));
+        SetMinSize(wxSize(575, 435));
         Centre();
+        Layout();
 
 #ifdef _WIN32
         DWORD cornerPref = 2;
@@ -920,7 +927,6 @@ private:
     CenteredComboBox* m_choiceRecent = nullptr;
     wxTextCtrl* m_txtExtFile = nullptr, * m_txtExtDir = nullptr, * m_txtExtPass = nullptr;
     FlatButton* m_btnExtFile = nullptr, * m_btnExtDir = nullptr, * m_btnStartExt = nullptr, * m_btnTestArc = nullptr;
-    wxTextCtrl* m_txtPreviewSearch = nullptr;
     wxListCtrl* m_archivePreview = nullptr;
     wxImageList* m_previewImages = nullptr;
     wxPanel* m_previewSideCard = nullptr;
@@ -928,12 +934,6 @@ private:
     wxTextCtrl* m_previewTextCtrl = nullptr;
     wxStaticText* m_previewFileInfo = nullptr;
     wxStaticText* m_lblFilesCount = nullptr;
-    wxStaticText* m_lblDeveloper = nullptr;
-    wxPanel* m_aboutCard = nullptr;
-    wxStaticText* m_lblAboutTitle = nullptr;
-    wxStaticText* m_lblAboutDesc = nullptr;
-    wxStaticText* m_lblVersion = nullptr;
-    FlatButton* m_btnCheckUpdate = nullptr;
     FlatButton* m_btnAbout = nullptr;
     std::vector<ArchiveEntry> m_allEntries;
     std::vector<size_t> m_visibleEntryIndices;
@@ -941,13 +941,9 @@ private:
     wxString m_currentArcFolder;
     std::map<wxString, int> m_extIconCache;
 
-
-
-
-
     wxStaticText* m_lblCmpTitle = nullptr, * m_lblCmpSrc = nullptr, * m_lblCmpDest = nullptr, * m_lblCmpFormat = nullptr, * m_lblSplitMB = nullptr;
     wxTextCtrl* m_txtCmpSrc = nullptr, * m_txtCmpDest = nullptr;
-    FlatButton* m_btnCmpSrc = nullptr, * m_btnCmpDest = nullptr, * m_btnStartCmp = nullptr;
+    FlatButton* m_btnCmpSrc = nullptr, * m_btnCmpFolder = nullptr, * m_btnCmpDest = nullptr, * m_btnStartCmp = nullptr;
     CenteredComboBox* m_choiceFormat = nullptr;
     wxTextCtrl* m_txtCmpPass = nullptr;
     FlatButton* m_btnGenPass = nullptr;
@@ -981,8 +977,6 @@ private:
 #ifdef _WIN32
     ITaskbarList3* m_taskbarList = nullptr;
 #endif
-
-
 
 
     void InitLanguages() {
@@ -1413,8 +1407,8 @@ private:
     void InitColors() {
         m_colBgDark = m_isDarkTheme ? wxColour(45, 49, 56) : wxColour(236, 239, 244);
         m_colInputDark = m_isDarkTheme ? wxColour(30, 33, 38) : wxColour(255, 255, 255);
-        m_colTopBlue = wxColour(24, 84, 198);
-        m_colBtnBlue = wxColour(24, 84, 198);
+        m_colTopBlue = wxColour(16, 82, 190);
+        m_colBtnBlue = wxColour(24, 105, 230);
         m_colBtnGray = m_isDarkTheme ? wxColour(68, 73, 82) : wxColour(212, 217, 224);
         m_colTextWhite = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(20, 23, 28);
         m_colTextMuted = m_isDarkTheme ? wxColour(195, 200, 208) : wxColour(82, 90, 100);
@@ -1529,9 +1523,9 @@ private:
         m_isDarkTheme = IsSystemDarkTheme();
         m_openAfterExt = config.ReadBool("OpenAfterExtract", true);
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
-        if (w < 800) w = 800;
-        if (h < 600) h = 600;
-        SetSize((int)w, (int)h);
+        if (w < 730) w = 730;
+        if (h < 560) h = 560;
+        SetSize(730, 560);
         Centre();
     }
     void SaveSettings() {
@@ -1709,7 +1703,6 @@ private:
                     icon.CopyFromBitmap(wxBitmap(img));
                     SetIcon(icon);
                 }
-                img.Rescale(36, 36, wxIMAGE_QUALITY_HIGH);
                 logoBitmap = wxBitmap(img);
             }
         }
@@ -1718,67 +1711,83 @@ private:
             wxAutoBufferedPaintDC dc(m_topBar);
             const wxSize sz = m_topBar->GetClientSize();
 
-            if (wxGraphicsContext* gc = wxGraphicsContext::Create(dc)) {
-                // تدرّج الشريط العلوي الأزرق الملكي الحديث
-                wxGraphicsBrush barGrad = gc->CreateLinearGradientBrush(
-                    0, 0, 0, sz.GetHeight(),
-                    wxColour(18, 108, 245), wxColour(4, 66, 196));
-                gc->SetBrush(barGrad);
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
+            std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+            if (!gc) return;
+            gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
 
-                // لمعة علوية رفيعة + حد سفلي داكن خفيف
-                gc->SetPen(wxPen(wxColour(140, 200, 255, 110), 1));
-                gc->StrokeLine(0, 0.5, sz.GetWidth(), 0.5);
-                gc->SetPen(wxPen(wxColour(2, 42, 135, 220), 1));
-                gc->StrokeLine(0, sz.GetHeight() - 0.5, sz.GetWidth(), sz.GetHeight() - 0.5);
+            // Arkiv identity: deep royal-blue gradient with a restrained cyan highlight.
+            wxGraphicsGradientStops stops(wxColour(12, 73, 174), wxColour(5, 43, 126));
+            stops.Add(wxColour(20, 105, 222), 0.48f);
+            wxGraphicsBrush barGrad = gc->CreateLinearGradientBrush(0, 0, 0, sz.GetHeight(), stops);
+            gc->SetBrush(barGrad);
+            gc->SetPen(*wxTRANSPARENT_PEN);
+            gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
 
-                // بطاقة زجاجية مستديرة للأيقونة (Glass Tile)
-                const double tileX = 16.0;
-                const double tileY = (sz.GetHeight() - 46.0) / 2.0;
-                const double tileW = 46.0;
-                const double tileH = 46.0;
-                const double radius = 11.0;
+            // Subtle top sheen and lower edge, avoiding an overly glossy appearance.
+            gc->SetPen(wxPen(wxColour(155, 220, 255, 125), 1.0));
+            gc->StrokeLine(0, 1.0, sz.GetWidth(), 1.0);
+            gc->SetPen(wxPen(wxColour(2, 25, 82, 210), 1.2));
+            gc->StrokeLine(0, sz.GetHeight() - 1.0, sz.GetWidth(), sz.GetHeight() - 1.0);
 
-                // ظل خارجي ناعم للبطاقة
-                gc->SetBrush(wxBrush(wxColour(2, 30, 105, 85)));
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->DrawRoundedRectangle(tileX, tileY + 2.0, tileW, tileH, radius);
+            const bool isRTL = (!m_langs.empty() && m_langs[m_langIdx].isRTL);
+            const double tileW = 46.0;
+            const double tileH = 46.0;
+            const double tileY = (sz.GetHeight() - tileH) / 2.0;
+            const double radius = 13.0;
 
-                // تعبئة البطاقة بتدرّج زجاجي مضيء
-                wxGraphicsBrush tileGrad = gc->CreateLinearGradientBrush(
-                    tileX, tileY, tileX, tileY + tileH,
-                    wxColour(95, 175, 255, 135), wxColour(20, 105, 240, 110));
-                gc->SetBrush(tileGrad);
-                gc->SetPen(wxPen(wxColour(215, 240, 255, 175), 1.2));
-                gc->DrawRoundedRectangle(tileX, tileY, tileW, tileH, radius);
+            wxFont brandFont = GetFont();
+            brandFont.SetPointSize(20);
+            brandFont.SetWeight(wxFONTWEIGHT_BOLD);
+            gc->SetFont(brandFont, *wxWHITE);
+            double tw = 0, th = 0;
+            gc->GetTextExtent("Arkiv", &tw, &th);
+            const double textY = (sz.GetHeight() - th) / 2.0;
 
-                // رسم الأيقونة داخل البطاقة الزجاجية
-                if (logoBitmap.IsOk()) {
-                    gc->DrawBitmap(logoBitmap, tileX + 5.0, tileY + 5.0, 36.0, 36.0);
-                }
-
-                // رسم اسم Arkiv بوضوح مع ظل نصي خفيف
-                wxFont brandFont = GetFont();
-                brandFont.SetPointSize(19);
-                brandFont.SetWeight(wxFONTWEIGHT_BOLD);
-                gc->SetFont(brandFont, wxColour(3, 35, 110, 130));
-                const double textX = tileX + tileW + 12.0;
-                double tw = 0, th = 0;
-                gc->GetTextExtent("Arkiv", &tw, &th);
-                const double textY = (sz.GetHeight() - th) / 2.0;
-                gc->DrawText("Arkiv", textX, textY + 1.5);
-                gc->SetFont(brandFont, *wxWHITE);
-                gc->DrawText("Arkiv", textX, textY);
-
-                // خط فاصل رأسي أنيق بعد الاسم
-                const double sepX = textX + tw + 18.0;
-                gc->SetPen(wxPen(wxColour(160, 210, 255, 95), 1.2));
-                gc->StrokeLine(sepX, 14.0, sepX, sz.GetHeight() - 14.0);
-
-                delete gc;
+            double tileX = 0.0, textX = 0.0, sepX = 0.0;
+            if (isRTL) {
+                tileX = sz.GetWidth() - 14.0 - tileW;
+                textX = tileX - 12.0 - tw;
+                sepX = textX - 17.0;
             }
-            });
+            else {
+                tileX = 14.0;
+                textX = tileX + tileW + 12.0;
+                sepX = textX + tw + 17.0;
+            }
+
+            // Soft shadow + inset frame make the app mark feel integrated with the toolbar.
+            gc->SetBrush(wxBrush(wxColour(0, 18, 72, 100)));
+            gc->SetPen(*wxTRANSPARENT_PEN);
+            gc->DrawRoundedRectangle(tileX + 1.0, tileY + 2.0, tileW, tileH, radius);
+            wxGraphicsBrush tileGrad = gc->CreateLinearGradientBrush(
+                tileX, tileY, tileX, tileY + tileH,
+                wxColour(72, 170, 255, 235), wxColour(8, 69, 174, 235));
+            gc->SetBrush(tileGrad);
+            gc->SetPen(wxPen(wxColour(155, 225, 255, 220), 1.3));
+            gc->DrawRoundedRectangle(tileX, tileY, tileW, tileH, radius);
+            gc->SetPen(wxPen(wxColour(255, 255, 255, 70), 1.0));
+            gc->StrokeLine(tileX + 9.0, tileY + 3.0, tileX + tileW - 9.0, tileY + 3.0);
+
+            if (logoBitmap.IsOk()) {
+                gc->SetInterpolationQuality(wxINTERPOLATION_BEST);
+                gc->DrawBitmap(logoBitmap, tileX + 3.0, tileY + 3.0, 40.0, 40.0);
+            }
+
+            // Crisp wordmark with a restrained shadow for legibility.
+            gc->SetFont(brandFont, wxColour(0, 18, 72, 145));
+            gc->DrawText("Arkiv", textX, textY + 1.2);
+            gc->SetFont(brandFont, wxColour(250, 253, 255));
+            gc->DrawText("Arkiv", textX, textY);
+
+            gc->SetPen(wxPen(wxColour(125, 215, 255, 165), 1.2));
+            gc->StrokeLine(sepX, 13.0, sepX, sz.GetHeight() - 13.0);
+            gc->SetPen(wxPen(wxColour(255, 255, 255, 45), 1.0));
+            gc->StrokeLine(sepX + 2.0, 15.0, sepX + 2.0, sz.GetHeight() - 15.0);
+
+            
+        });
+
+
 
 
         wxBoxSizer* topSizer = new wxBoxSizer(wxHORIZONTAL);
@@ -1944,8 +1953,6 @@ private:
         row3->Add(m_btnStartExt, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
         row3->Add(m_txtExtPass, 1, wxALIGN_CENTER_VERTICAL);
 
-        m_txtPreviewSearch = nullptr;
-
         formBox->Add(m_lblExtSub, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
         formBox->Add(m_choiceRecent, 0, wxEXPAND | wxBOTTOM, 12);
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 8);
@@ -1956,19 +1963,56 @@ private:
         vbox->Add(m_lblExtTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
         vbox->Add(formBox, 0, wxEXPAND | wxLEFT | wxRIGHT, 24);
 
-        // Archive Preview List + Side Preview Card
-        m_archivePreview = new wxListCtrl(page, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+
+        // Interactive Mutual Splitter between Archive List & Side Preview Card
+        class ArkivPreviewSplitter : public wxSplitterWindow {
+        public:
+            ArkivPreviewSplitter(wxWindow* parent, bool* isDarkRef, wxColour* bgRef)
+                : wxSplitterWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                    wxSP_LIVE_UPDATE | wxSP_NOBORDER | wxCLIP_CHILDREN),
+                m_isDark(isDarkRef), m_bg(bgRef) {
+                SetSashGravity(0.68);
+                SetMinimumPaneSize(210);
+                Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+                    wxAutoBufferedPaintDC dc(this);
+                    wxSize sz = GetClientSize();
+                    dc.SetBrush(wxBrush(*m_bg));
+                    dc.SetPen(*wxTRANSPARENT_PEN);
+                    dc.DrawRectangle(0, 0, sz.x, sz.y);
+
+                    int pos = GetSashPosition();
+                    int sw = GetSashSize();
+                    int cx = pos + sw / 2;
+                    int cy = sz.y / 2;
+                    wxColour grip = *m_isDark ? wxColour(95, 108, 128) : wxColour(165, 178, 198);
+                    dc.SetPen(wxPen(grip, 2));
+                    dc.DrawLine(cx - 1, cy - 16, cx - 1, cy + 16);
+                    dc.DrawLine(cx + 2, cy - 16, cx + 2, cy + 16);
+                    });
+            }
+        private:
+            bool* m_isDark;
+            wxColour* m_bg;
+        };
+
+
+        auto* previewSplitter = new ArkivPreviewSplitter(page, &m_isDarkTheme, &m_colBgDark);
+        previewSplitter->SetLayoutDirection(wxLayout_LeftToRight);
+        previewSplitter->SetBackgroundColour(m_colBgDark);
+
+        // Left Pane: Archive Preview List
+        m_archivePreview = new wxListCtrl(previewSplitter, wxID_ANY, wxDefaultPosition, wxDefaultSize,
             wxLC_REPORT | wxBORDER_NONE);
-        m_archivePreview->SetMinSize(wxSize(-1, 95));
+        m_archivePreview->SetMinSize(wxSize(260, 95));
         m_archivePreview->SetLayoutDirection(wxLayout_LeftToRight);
         m_archivePreview->SetBackgroundColour(m_colInputDark);
         m_archivePreview->SetTextColour(m_colInputText);
         wxFont listFont = m_archivePreview->GetFont();
         listFont.SetPointSize(10);
         m_archivePreview->SetFont(listFont);
-        m_archivePreview->InsertColumn(0, "Name", wxLIST_FORMAT_LEFT, 320);
-        m_archivePreview->InsertColumn(1, "Path", wxLIST_FORMAT_LEFT, 220);
-        m_archivePreview->InsertColumn(2, "Size", wxLIST_FORMAT_LEFT, 110);
+        m_archivePreview->InsertColumn(0, "Name", wxLIST_FORMAT_LEFT, 260);
+        m_archivePreview->InsertColumn(1, "Path", wxLIST_FORMAT_LEFT, 160);
+        m_archivePreview->InsertColumn(2, "Size", wxLIST_FORMAT_LEFT, 90);
 
         auto fitPending = std::make_shared<bool>(false);
         m_archivePreview->Bind(wxEVT_SIZE, [this, fitPending](wxSizeEvent& e) {
@@ -1989,9 +2033,11 @@ private:
         m_previewImages = new wxImageList(22, 22, true, 12);
         m_archivePreview->AssignImageList(m_previewImages, wxIMAGE_LIST_SMALL);
 
-        // Side Preview Card (Rounded + Rich File Info + Images + Text/Code)
-        m_previewSideCard = new wxPanel(page, wxID_ANY, wxDefaultPosition, wxSize(265, -1), wxBORDER_NONE);
-        m_previewSideCard->SetMinSize(wxSize(245, 130));
+
+
+        // Right Pane: Side Preview Card (Resizable + Rich File Info + Images + Text/Code)
+        m_previewSideCard = new wxPanel(previewSplitter, wxID_ANY, wxDefaultPosition, wxSize(250, -1), wxBORDER_NONE);
+        m_previewSideCard->SetMinSize(wxSize(210, 130));
         m_previewSideCard->SetBackgroundColour(m_colInputDark);
         m_previewSideCard->SetBackgroundStyle(wxBG_STYLE_PAINT);
 
@@ -2044,28 +2090,49 @@ private:
         infoFont.SetWeight(wxFONTWEIGHT_BOLD);
         m_previewFileInfo->SetFont(infoFont);
 
-        sideSizer->AddStretchSpacer(1);
-        sideSizer->Add(m_previewThumb, 0, wxALIGN_CENTER | wxALL, 10);
-        sideSizer->Add(m_previewTextCtrl, 1, wxEXPAND | wxALL, 10);
-        sideSizer->Add(m_previewFileInfo, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 12);
-        sideSizer->AddStretchSpacer(1);
+        sideSizer->Add(m_previewThumb, 1, wxALIGN_CENTER | wxALL, 10);
+        sideSizer->Add(m_previewTextCtrl, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 12);
+        sideSizer->Add(m_previewFileInfo, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, 10);
         m_previewSideCard->SetSizer(sideSizer);
 
-        wxBoxSizer* previewRow = new wxBoxSizer(wxHORIZONTAL);
-        previewRow->Add(m_archivePreview, 1, wxEXPAND | wxRIGHT, 12);
-        previewRow->Add(m_previewSideCard, 0, wxEXPAND);
+        previewSplitter->SplitVertically(m_archivePreview, m_previewSideCard, -255);
+
+        // Enforce mutual minimum width (Left >= 260px, Right >= 210px) during live dragging
+        previewSplitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING, [previewSplitter](wxSplitterEvent& e) {
+            const int totalW = previewSplitter->GetClientSize().GetWidth();
+            const int sashW = previewSplitter->GetSashSize();
+            const int minLeft = 260;
+            const int minRight = 210;
+            if (totalW > minLeft + minRight + sashW) {
+                int pos = e.GetSashPosition();
+                if (pos < minLeft) e.SetSashPosition(minLeft);
+                else if (pos > totalW - minRight - sashW) e.SetSashPosition(totalW - minRight - sashW);
+            }
+            });
+
+        previewSplitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGED, [this, previewSplitter](wxSplitterEvent&) {
+            previewSplitter->Refresh();
+            if (m_archivePreview) FitPreviewColumns();
+            if (m_previewSideCard) {
+                if (m_previewFileInfo) m_previewFileInfo->Wrap(std::max(160, m_previewSideCard->GetClientSize().GetWidth() - 24));
+                m_previewSideCard->Layout();
+                m_previewSideCard->Refresh();
+            }
+            });
 
         m_lblFilesCount = new wxStaticText(page, wxID_ANY, "");
         m_lblFilesCount->SetForegroundColour(m_colTextWhite);
         wxFont cntFont = m_lblFilesCount->GetFont(); cntFont.SetPointSize(9); cntFont.SetWeight(wxFONTWEIGHT_BOLD);
         m_lblFilesCount->SetFont(cntFont);
 
-        vbox->Add(previewRow, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 24);
+        vbox->Add(previewSplitter, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 24);
         vbox->Add(m_lblFilesCount, 0, wxALIGN_LEFT | wxLEFT | wxRIGHT | wxTOP, 6);
 
         page->SetSizer(vbox);
         return page;
     }
+
+
 
 
     static bool IsAlreadyCompressedExt(const wxString& ext) {
@@ -2234,8 +2301,15 @@ private:
 
         // Row 1
         wxBoxSizer* row1 = new wxBoxSizer(wxHORIZONTAL);
-        m_btnCmpSrc = CreateStyledButton(page, ID_BROWSE_SRC, "", m_colBtnBlue, wxSize(130, 36));
-        m_btnCmpSrc->SetBitmap(CreateFlatIcon("folder"));
+        m_btnCmpSrc = CreateStyledButton(page, ID_BROWSE_SRC, "", m_colBtnBlue, wxSize(95, 36));
+        m_btnCmpSrc->SetBitmap(CreateFlatIcon("link"));
+        m_btnCmpFolder = CreateStyledButton(page, wxID_ANY, "", m_colBtnGray, wxSize(95, 36));
+        m_btnCmpFolder->SetBitmap(CreateFlatIcon("folder"));
+        m_btnCmpFolder->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+            wxDirDialog dlg(this, m_langs[m_langIdx].cmpSrc);
+            if (dlg.ShowModal() == wxID_OK) SetCompressSource(dlg.GetPath());
+            else ForceRepaintInputs();
+            });
         m_txtCmpSrc = CreateStyledInput(page, wxTE_LEFT);
         m_txtCmpSrc->Bind(wxEVT_TEXT, [this](wxCommandEvent& e) {
             ScheduleCompressEstimate();
@@ -2243,9 +2317,11 @@ private:
             });
         m_lblCmpSrc = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(120, -1), wxALIGN_LEFT);
         m_lblCmpSrc->SetForegroundColour(m_colTextWhite); m_lblCmpSrc->SetFont(lblFont);
-        row1->Add(m_btnCmpSrc, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
+        row1->Add(m_btnCmpSrc, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+        row1->Add(m_btnCmpFolder, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
         row1->Add(m_txtCmpSrc, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
         row1->Add(m_lblCmpSrc, 0, wxALIGN_CENTER_VERTICAL);
+
 
         // Row 2
         wxBoxSizer* row2 = new wxBoxSizer(wxHORIZONTAL);
@@ -2346,6 +2422,7 @@ private:
             row->Add(outLbl, 0, wxALIGN_CENTER_VERTICAL);
             return row;
             };
+
 
         wxBoxSizer* delRow = makeCleanCheck(m_chkDeleteAfter, m_lblDeleteAfter);
         wxBoxSizer* ecoRow = makeCleanCheck(m_chkEcoMode, m_lblEcoMode);
@@ -2872,12 +2949,14 @@ private:
         if (m_rootPanel) m_rootPanel->Layout();
     }
 
+             
+
     void ApplyLanguage() {
         const LangPack& L = m_langs[m_langIdx];
         wxLayoutDirection dir = L.isRTL ? wxLayout_RightToLeft : wxLayout_LeftToRight;
         SetLayoutDirection(wxLayout_LeftToRight);
         m_rootPanel->SetLayoutDirection(dir);
-        m_topBar->SetLayoutDirection(dir);
+        m_topBar->SetLayoutDirection(wxLayout_LeftToRight);
         m_book->SetLayoutDirection(dir);
 
         m_btnTabExtract->SetLabel(L.tabExtract);
@@ -2899,7 +2978,8 @@ private:
         m_btnTestArc->SetLabel(L.btnTest);
         m_lblCmpTitle->SetLabel(L.cmpTitle);
         m_lblCmpSrc->SetLabel(L.cmpSrc);
-        m_btnCmpSrc->SetLabel(L.btnBrowse);
+        m_btnCmpSrc->SetLabel(Tr("ملف", "File"));
+        if (m_btnCmpFolder) m_btnCmpFolder->SetLabel(Tr("مجلد", "Folder"));
         m_lblCmpDest->SetLabel(L.cmpDest);
         m_btnCmpDest->SetLabel(L.btnBrowse);
         m_lblCmpFormat->SetLabel(L.cmpFormat);
@@ -2925,13 +3005,11 @@ private:
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
         if (m_lblDeleteAfter) m_lblDeleteAfter->SetLabel(L.chkDeleteAfter);
         if (m_lblEcoMode) {
-            m_lblEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU/RAM)"));
+            m_lblEcoMode->SetLabel(Tr("الوضع الهادئ", "Eco Mode"));
             m_lblEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
                 "Reduces CPU and RAM usage so your device stays fast and quiet"));
         }
 
-
-        if (m_txtPreviewSearch) m_txtPreviewSearch->SetHint(L.searchHint);
         if (m_txtCmpPass) {
             m_txtCmpPass->SetHint(L.extPass);
 #ifdef _WIN32
@@ -2957,7 +3035,7 @@ private:
             t->SetWindowStyleFlag(s | txtAlign);
             };
         setAlign(m_txtExtFile); setAlign(m_txtExtDir); setAlign(m_txtExtPass);
-        setAlign(m_txtPreviewSearch); setAlign(m_txtCmpSrc); setAlign(m_txtCmpDest); setAlign(m_txtCmpPass);
+        setAlign(m_txtCmpSrc); setAlign(m_txtCmpDest); setAlign(m_txtCmpPass);
 
         if (m_choiceRecent) {
             m_choiceRecent->SetLayoutDirection(dir);
@@ -2966,7 +3044,35 @@ private:
         UpdateFilesCountLabel();
         RefreshCompressEstimateLabel();
 
-        m_topBar->Layout();
+        // ضبط ترتيب أزرار الشريط العلوي والمسافة الجانبية للشعار حسب اللغة
+        if (m_topBar) {
+            m_topBar->SetLayoutDirection(wxLayout_LeftToRight);
+            if (wxSizer* topSizer = m_topBar->GetSizer()) {
+                topSizer->Clear(false);
+                if (L.isRTL) {
+                    // العربية: الإعدادات يساراً، ضغط ملف في الوسط، فك الضغط يميناً، ثم مسافة الشعار
+                    topSizer->AddStretchSpacer(1);
+                    topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                    topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                    topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                    topSizer->AddStretchSpacer(1);
+                    topSizer->AddSpacer(135);
+                }
+                else {
+                    // الإنجليزية: مسافة الشعار يساراً، ثم Extract، ثم Compress، ثم Settings
+                    topSizer->AddSpacer(135);
+                    topSizer->AddStretchSpacer(1);
+                    topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                    topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                    topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                    topSizer->AddStretchSpacer(1);
+                }
+                m_topBar->Layout();
+            }
+            m_topBar->Refresh();
+            m_topBar->Update();
+        }
+
         for (size_t i = 0; i < m_book->GetPageCount(); ++i) {
             wxWindow* p = m_book->GetPage(i);
             p->SetLayoutDirection(dir);
@@ -2976,19 +3082,6 @@ private:
         Refresh();
         Update();
     }
-
-
-
-    void OnLanguageChoice(wxCommandEvent& event) {
-        int sel = m_choiceLang ? m_choiceLang->GetSelection() : event.GetSelection();
-        if (sel != wxNOT_FOUND && sel >= 0 && sel < (int)m_langs.size()) {
-            m_langIdx = sel;
-            ApplyLanguage();
-            SaveSettings();
-        }
-    }
-
-
 
     void LoadRecentArchives() {
         wxConfig config("Arkiv");
@@ -3002,6 +3095,7 @@ private:
         }
         m_choiceRecent->SetSelection(0);
     }
+
 
     void AddRecentArchive(const wxString& path) {
         wxArrayString items;
@@ -3695,14 +3789,10 @@ private:
         const int total = clientSz.GetWidth();
         if (total <= 120 || clientSz.GetHeight() < 45) return;
 
-        static int s_lastFittedWidth = -1;
-        if (total == s_lastFittedWidth) return;
-        s_lastFittedWidth = total;
-
-        const int avail = total - 22;
-        const int sizeCol = std::max(85, (int)(avail * 0.17));
-        const int pathCol = std::max(120, (int)(avail * 0.33));
-        const int nameCol = std::max(140, avail - sizeCol - pathCol);
+        const int avail = std::max(220, total - 20);
+        const int sizeCol = std::max(72, (int)(avail * 0.18));
+        const int pathCol = std::max(85, (int)(avail * 0.30));
+        const int nameCol = std::max(100, avail - sizeCol - pathCol);
 
         if (m_archivePreview->GetColumnWidth(0) == nameCol &&
             m_archivePreview->GetColumnWidth(1) == pathCol &&
@@ -3714,6 +3804,7 @@ private:
         m_archivePreview->SetColumnWidth(1, pathCol);
         m_archivePreview->SetColumnWidth(2, sizeCol);
     }
+
 
 
 
@@ -3783,75 +3874,11 @@ private:
 
 
     void OnBrowseSource(wxCommandEvent&) {
-        const LangPack& L = m_langs[m_langIdx];
-        wxDialog ask(this, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(390, 175), wxDEFAULT_DIALOG_STYLE);
-        ask.SetLayoutDirection(wxLayout_LeftToRight);
-        ask.SetBackgroundColour(m_colBgDark);
-
-#ifdef _WIN32
-        if (HWND hwnd = (HWND)ask.GetHWND()) {
-            BOOL useDark = m_isDarkTheme ? TRUE : FALSE;
-            DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
-            COLORREF capCol = RGB(m_colBgDark.Red(), m_colBgDark.Green(), m_colBgDark.Blue());
-            DwmSetWindowAttribute(hwnd, 35, &capCol, sizeof(capCol));
-        }
-#endif
-
-        wxPanel* panel = new wxPanel(&ask);
-        panel->SetBackgroundColour(m_colBgDark);
-        if (L.isRTL) panel->SetLayoutDirection(wxLayout_RightToLeft);
-
-        wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
-
-        wxStaticText* lblQ = new wxStaticText(panel, wxID_ANY,
-            Tr("\xD9\x85\xD8\xA7\xD8\xB0\xD8\xA7 \xD8\xAA\xD8\xB1\xD9\x8A\xD8\xAF \xD8\xA3\xD9\x86 \xD8\xAA\xD8\xB6\xD8\xBA\xD8\xB7\xD8\x9F", "What do you want to compress?"),
-            wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
-        lblQ->SetForegroundColour(m_colTextWhite);
-        wxFont qFont = lblQ->GetFont();
-        qFont.SetPointSize(11);
-        qFont.SetWeight(wxFONTWEIGHT_BOLD);
-        lblQ->SetFont(qFont);
-
-        wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL);
-        FlatButton* btnFolder = CreateStyledButton(panel, wxID_YES,
-            Tr("\xD9\x85\xD8\xAC\xD9\x84\xD8\xAF", "Folder"), m_colBtnBlue, wxSize(105, 34));
-        FlatButton* btnFile = CreateStyledButton(panel, wxID_NO,
-            Tr("\xD9\x85\xD9\x84\xD9\x81", "File"), m_colBtnGray, wxSize(105, 34));
-        FlatButton* btnCancel = CreateStyledButton(panel, wxID_CANCEL,
-            Tr("\xD8\xA5\xD9\x84\xD8\xBA\xD8\xA7\xD8\xA1", "Cancel"), m_colBtnGray, wxSize(105, 34));
-
-        btnFolder->Bind(wxEVT_BUTTON, [&ask](wxCommandEvent&) { ask.EndModal(wxID_YES); });
-        btnFile->Bind(wxEVT_BUTTON, [&ask](wxCommandEvent&) { ask.EndModal(wxID_NO); });
-        btnCancel->Bind(wxEVT_BUTTON, [&ask](wxCommandEvent&) { ask.EndModal(wxID_CANCEL); });
-
-        btnRow->Add(btnFolder, 0, wxRIGHT, 8);
-        btnRow->Add(btnFile, 0, wxRIGHT, 8);
-        btnRow->Add(btnCancel, 0);
-
-        sizer->AddStretchSpacer(1);
-        sizer->Add(lblQ, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
-        sizer->Add(btnRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
-        sizer->AddStretchSpacer(1);
-        panel->SetSizer(sizer);
-
-        wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
-        dlgSizer->Add(panel, 1, wxEXPAND);
-        ask.SetSizer(dlgSizer);
-        ask.CentreOnParent();
-
-        const int choice = ask.ShowModal();
-        wxString path;
-        if (choice == wxID_YES) {
-            wxDirDialog dlg(this, m_langs[m_langIdx].cmpSrc);
-            if (dlg.ShowModal() == wxID_OK) path = dlg.GetPath();
-        }
-        else if (choice == wxID_NO) {
-            wxFileDialog dlg(this, m_langs[m_langIdx].cmpSrc, "", "", "All files (*.*)|*.*", wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-            if (dlg.ShowModal() == wxID_OK) path = dlg.GetPath();
-        }
-        if (!path.IsEmpty()) SetCompressSource(path);
+        wxFileDialog dlg(this, m_langs[m_langIdx].cmpSrc, "", "", "All files (*.*)|*.*", wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+        if (dlg.ShowModal() == wxID_OK) SetCompressSource(dlg.GetPath());
         else ForceRepaintInputs();
     }
+
 
 
     void OnBrowseDestArc(wxCommandEvent&) {
@@ -4875,7 +4902,8 @@ public:
             bool direct = true;
             if (flag == "--extract-here") kind = ArkivQuickJobFrame::Kind::ExtractHere;
             else if (flag == "--extract") kind = ArkivQuickJobFrame::Kind::ExtractTo;
-            else if (flag == "--compress") kind = ArkivQuickJobFrame::Kind::QuickCompress;
+            else if (flag == "--quick-7z" || flag == "--quick-compress") kind = ArkivQuickJobFrame::Kind::QuickCompress7z;
+            else if (flag == "--quick-zip") kind = ArkivQuickJobFrame::Kind::QuickCompressZip;
             else direct = false;
 
             if (direct) {
@@ -4886,10 +4914,23 @@ public:
         }
 
         ArkivFrame* frame = new ArkivFrame();
+#ifdef _WIN32
+        HWND hwnd = (HWND)frame->GetHWND();
+        BOOL cloak = TRUE;
+        DwmSetWindowAttribute(hwnd, 13, &cloak, sizeof(cloak));
         frame->Show();
+        frame->Update();
+        cloak = FALSE;
+        DwmSetWindowAttribute(hwnd, 13, &cloak, sizeof(cloak));
+#else
+        frame->Show();
+#endif
         return true;
     }
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
+
+
 

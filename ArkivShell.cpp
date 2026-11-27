@@ -1,4 +1,4 @@
-// ArkivShell.cpp - Windows 11 (modern) context-menu handler for Arkiv.
+﻿// ArkivShell.cpp - Windows 11 (modern) context-menu handler for Arkiv.
 //
 // Registered through the sparse package (AppxManifest.xml). The root "Arkiv" entry has a
 // sub-menu:  Open archive / Extract here / Extract to "<name>\" / Add to archive...
@@ -111,7 +111,7 @@ static void LaunchArkiv(const std::wstring& flag, const std::wstring& path) {
     ShellExecuteW(nullptr, L"open", exe.c_str(), params.c_str(), dir.c_str(), SW_SHOWNORMAL);
 }
 
-enum class SubKind { Open, ExtractHere, ExtractTo, Add, QuickCompress };
+enum class SubKind { Open, ExtractHere, ExtractTo, Add, QuickCompress7z, QuickCompressZip };
 
 class ArkivSubCommand : public IExplorerCommand {
 public:
@@ -235,6 +235,23 @@ public:
             L"Kompres cepat (.7z)"
         };
 
+        static const wchar_t* kQuickCompressZip[14] = {
+            L"\u0636\u063A\u0637 \u0633\u0631\u064A\u0639 (.zip)",
+            L"Quick compress (.zip)",
+            L"Compression rapide (.zip)",
+            L"Compresi\u00F3n r\u00E1pida (.zip)",
+            L"Schnellkomprimierung (.zip)",
+            L"H\u0131zl\u0131 s\u0131k\u0131\u015Ft\u0131r (.zip)",
+            L"\u0411\u044B\u0441\u0442\u0440\u043E\u0435 \u0441\u0436\u0430\u0442\u0438\u0435 (.zip)",
+            L"\u5FEB\u901F\u538B\u7F29 (.zip)",
+            L"Compacta\u00E7\u00E3o r\u00E1pida (.zip)",
+            L"Compressione rapida (.zip)",
+            L"\u30AF\u30A4\u30C3\u30AF\u5727\u7E2E (.zip)",
+            L"\uBE60\uB978 \uC555\uCD95 (.zip)",
+            L"\u0924\u094D\u0935\u0930\u093F\u0924 \u0938\u0902\u0915\u0941\u091A\u0928 (.zip)",
+            L"Kompres cepat (.zip)"
+        };
+
         std::wstring title;
         switch (m_kind) {
         case SubKind::Open:
@@ -258,12 +275,16 @@ public:
         case SubKind::Add:
             title = kAdd[idx];
             break;
-        case SubKind::QuickCompress:
+        case SubKind::QuickCompress7z:
             title = kQuickCompress[idx];
+            break;
+        case SubKind::QuickCompressZip:
+            title = kQuickCompressZip[idx];
             break;
         }
         return SHStrDupW(title.c_str(), ppszName);
     }
+
 
 
     IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* ppszIcon) override {
@@ -299,7 +320,8 @@ public:
         default: {
             const wchar_t* flag = L"--open";
             if (m_kind == SubKind::Add) flag = L"--compress";
-            else if (m_kind == SubKind::QuickCompress) flag = L"--quick-compress";
+            else if (m_kind == SubKind::QuickCompress7z) flag = L"--quick-7z";
+            else if (m_kind == SubKind::QuickCompressZip) flag = L"--quick-zip";
             std::wstring path;
             if (GetItemPath(items, 0, path)) LaunchArkiv(flag, path);
             break;
@@ -307,6 +329,7 @@ public:
         }
         return S_OK;
     }
+
     IFACEMETHODIMP GetFlags(EXPCMDFLAGS* pFlags) override {
         *pFlags = ECF_DEFAULT; return S_OK;
     }
@@ -372,7 +395,7 @@ public:
     ~ArkivRootCommand() { InterlockedDecrement(&g_cDllRef); }
 
     IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
-        static const QITAB qit[] = { QITABENT(ArkivRootCommand, IExplorerCommand), { 0 } };
+        static const QITAB qit[] = { QITABENT(ArkivRootCommand, IExplorerCommand),{ 0 } };
         return QISearch(this, qit, riid, ppv);
     }
     IFACEMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&m_ref); }
@@ -410,7 +433,7 @@ public:
         std::vector<IExplorerCommand*> sub;
         auto add = [&sub](SubKind kind) {
             if (auto* cmd = new (std::nothrow) ArkivSubCommand(kind)) sub.push_back(cmd);
-        };
+            };
         if (m_isArchive) {
             add(SubKind::Open);
             add(SubKind::ExtractHere);
@@ -419,7 +442,8 @@ public:
         }
         else {
             add(SubKind::Add);
-            add(SubKind::QuickCompress);
+            add(SubKind::QuickCompress7z);
+            add(SubKind::QuickCompressZip);
         }
         *ppEnum = new (std::nothrow) ArkivEnumCommands(std::move(sub));
         return *ppEnum ? S_OK : E_OUTOFMEMORY;
@@ -482,3 +506,4 @@ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
 STDAPI DllCanUnloadNow() {
     return (g_cDllRef == 0) ? S_OK : S_FALSE;
 }
+
