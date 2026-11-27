@@ -282,32 +282,30 @@ namespace ArkivCore {
             {
                 wxFile bat(batPath, wxFile::write);
                 if (bat.IsOpened()) {
-                    wxString script;
-                    script << "@echo off\r\n"
-                           << "if exist \"" << bakExe << "\" del /f /q \"" << bakExe << "\"\r\n"
-                           << "if exist \"" << bakDll << "\" del /f /q \"" << bakDll << "\"\r\n"
-                           << "move /y \"" << curExe << "\" \"" << bakExe << "\" >nul || exit /b 1\r\n"
-                           << "if exist \"" << curDll << "\" move /y \"" << curDll << "\" \"" << bakDll << "\" >nul\r\n"
-                           << "copy /y \"" << newExe << "\" \"" << curExe << "\" >nul && copy
- /y \"" << newDll << "\" \"" << curDll << "\" >nul\r\n"
-                           << "if errorlevel 1 (\r\n"
-                           << "  if exist \"" << bakExe << "\" move /y \"" << bakExe << "\" \"" << curExe << "\" >nul\r\n"
-                           << "  if exist \"" << bakDll << "\" move /y \"" << bakDll << "\" \"" << curDll << "\" >nul\r\n"
- 
+                    bat.Write("@echo off\r\n");
+                    bat.Write("if exist \"" + bakExe + "\" del /f /q \"" + bakExe + "\"\r\n");
+                    bat.Write("if exist \"" + bakDll + "\" del /f /q \"" + bakDll + "\"\r\n");
+                    bat.Write("move /y \"" + curExe + "\" \"" + bakExe + "\" >nul || exit /b 1\r\n");
+                    if (wxFileExists(curDll)) {
+                        bat.Write("move /y \"" + curDll + "\" \"" + bakDll + "\" >nul\r\n");
+                    }
+                    bat.Write("copy /y \"" + newExe + "\" \"" + curExe + "\" >nul || goto :rollback\r\n");
+                    bat.Write("copy /y \"" + newDll + "\" \"" + curDll + "\" >nul || goto :rollback\r\n");
+
+
+                    bat.Write("if exist \"" + bakExe + "\" del /f /q \"" + bakExe + "\"\r\n");
+                    bat.Write("if exist \"" + bakDll + "\" del /f /q \"" + bakDll + "\"\r\n");
+                    bat.Write("exit /b 0\r\n");
 
 
 
-                          << "  exit /b 1\r\n"
-                           << ")\r\n"
-                           << "if exist \"" << bakExe << "\" del /f /q \"" << bakExe << "\"\r\n"
- 
+                    bat.Write(":rollback\r\n");
+                    bat.Write("if exist \"" + bakExe + "\" move /y \"" + bakExe + "\" \"" + curExe + "\" >nul\r\n");
+                    bat.Write("if exist \"" + bakDll + "\" move /y \"" + bakDll + "\" \"" + curDll + "\" >nul\r\n");
 
 
-                          << "if exist \"" << bakDll << "\" del /f /q \"" << bakDll << "\"\r\n"
-                           << "exit /b 0\r\n";
- 
 
-                   bat.Write(script);
+                    bat.Write("exit /b 1\r\n");
                 }
             }
 
@@ -316,58 +314,57 @@ namespace ArkivCore {
 
             SHELLEXECUTEINFOW sei{};
             sei.cbSize = sizeof(sei);
- 
 
 
-           sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+
+            sei.fMask = SEE_MASK_NOCLOSEPROCESS;
             sei.lpVerb = L"runas";
             sei.lpFile = L"cmd.exe";
- 
 
 
-           wxString cmdParams = "/c \"" + batPath + "\"";
+
+            wxString cmdParams = "/c \"" + batPath + "\"";
             sei.lpParameters = cmdParams.wc_str();
-   
-
-         sei.nShow = SW_HIDE;
-
-            bool elevatedOk = false;
- 
 
 
-           if (ShellExecuteExW(&sei) && sei.hProcess) {
+            sei.nShow = SW_HIDE;
+
+      
+
+      bool elevatedOk = false;
+            if (ShellExecuteExW(&sei) && sei.hProcess) {
+
+
                 WaitForSingleObject(sei.hProcess, 30000);
- 
+                DWORD exitCode = 1;
 
-               DWORD exitCode = 1;
+
                 GetExitCodeProcess(sei.hProcess, &exitCode);
- 
+                CloseHandle(sei.hProcess);
 
-               CloseHandle(sei.hProcess);
+
                 elevatedOk = (exitCode == 0);
- 
+            }
 
-           }
 
- 
 
-           wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+            wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+
+
             if (!elevatedOk) {
- 
+                outError = "Administrator permission required to update engine in Program Files.";
 
-               outError = "Administrator permission required to update engine in Program Files.";
+
                 return false;
- 
+            }
 
-           }
+
             return true;
-#
+#else
 
-else
+
             (void)downloadUrl; (void)alive;
- 
-
-           outError = "Automatic engine update is currently supported on Windows.";
+            outError = "Automatic engine update is currently supported on Windows.";
             return false;
 #endif
         }
