@@ -2442,7 +2442,6 @@ private:
         row1->Add(m_txtCmpSrc, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
         row1->Add(m_lblCmpSrc, 0, wxALIGN_CENTER_VERTICAL);
 
-
         // Row 2
         wxBoxSizer* row2 = new wxBoxSizer(wxHORIZONTAL);
         m_btnCmpDest = CreateStyledButton(page, ID_BROWSE_DEST_ARC, "", m_colBtnBlue, wxSize(130, 36));
@@ -2501,7 +2500,6 @@ private:
         row3->Add(m_choiceFormat, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
         row3->Add(m_lblCmpFormat, 0, wxALIGN_CENTER_VERTICAL);
 
-
         // Smart Size Estimate Bar
         m_lblCompressEstimate = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
         m_lblCompressEstimate->SetForegroundColour(wxColour(72, 187, 120));
@@ -2538,7 +2536,7 @@ private:
                     outChk->GetEventHandler()->ProcessEvent(evt);
                 }
                 });
-            row->Add(outChk, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+            row->Add(outChk, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
             row->Add(outLbl, 0, wxALIGN_CENTER_VERTICAL);
             return row;
             };
@@ -2553,22 +2551,19 @@ private:
             });
 
         wxBoxSizer* chkRow = new wxBoxSizer(wxHORIZONTAL);
-        chkRow->Add(delRow, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 18);
-        chkRow->Add(ecoRow, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 18);
-        chkRow->Add(recRow, 0, wxALIGN_CENTER_VERTICAL);
-
-              
+        chkRow->Add(delRow, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 16);
+        chkRow->Add(ecoRow, 0, wxALIGN_CENTER_VERTICAL);
 
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 10);
-        formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 12);
-        formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 16);
-        formBox->Add(chkRow, 0, wxLEFT, 2);
+        formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 10);
+        formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 12);
+        formBox->Add(chkRow, 0, wxLEFT | wxBOTTOM, 8);
+        formBox->Add(recRow, 0, wxLEFT, 2);
 
-
-        vbox->AddSpacer(14);
-        vbox->Add(m_lblCmpTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
+        vbox->AddSpacer(12);
+        vbox->Add(m_lblCmpTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
         vbox->Add(formBox, 0, wxEXPAND | wxLEFT | wxRIGHT, 24);
 
         page->SetSizer(vbox);
@@ -2576,9 +2571,11 @@ private:
     }
 
 
+
+
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.3.0";
+        const wxString currentVer = "1.4.0";
         wxDialog dlg(this, wxID_ANY, Tr("تحديث Arkiv", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2864,7 +2861,7 @@ private:
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.3.0") : wxString("Version: 1.3.0"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.4.0") : wxString("Version: 1.4.0"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();
@@ -3028,23 +3025,21 @@ private:
         m_btnAbout = CreateStyledButton(page, wxID_ANY, "", m_colBtnGray, wxSize(260, 38));
         m_btnAbout->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnShowAboutDialog(); });
 
-        vbox->AddSpacer(14);
-        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
-        vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
-        vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
-        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
-        vbox->Add(m_btnContextMenu, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
-        vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 6);
-        vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
-        vbox->Add(subHashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
-        vbox->Add(verifyRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 14);
-        vbox->Add(m_btnAbout, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        vbox->AddSpacer(6);
+        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        vbox->Add(m_btnContextMenu, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
+        vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 4);
+        vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        vbox->Add(subHashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+        vbox->Add(verifyRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+        vbox->Add(m_btnAbout, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
 
         page->SetSizer(vbox);
         return page;
     }
-
-
 
 
     void SetStatusMessage(const wxString& msg, bool show = true) {
@@ -3107,6 +3102,7 @@ private:
 #endif
         m_btnStartExt->SetLabel(L.btnStartExt);
         m_btnTestArc->SetLabel(L.btnTest);
+        if (m_btnAddArc) m_btnAddArc->SetLabel(Tr("إضافة...", "Add..."));
         m_lblCmpTitle->SetLabel(L.cmpTitle);
         m_lblCmpSrc->SetLabel(L.cmpSrc);
         m_btnCmpSrc->SetLabel(Tr("ملف", "File"));
@@ -3129,8 +3125,8 @@ private:
         }
         if (m_btnContextMenu) m_btnContextMenu->SetLabel(L.setCtxMenu);
         if (m_lblSplitMB) m_lblSplitMB->SetLabel(L.splitMB);
-        if (m_lblHashTitle) m_lblHashTitle->SetLabel(L.hashTitle);
-        if (m_btnCalcHash) m_btnCalcHash->SetLabel(L.btnHash);
+        if (m_lblHashTitle) m_lblHashTitle->SetLabel(Tr("أداة البصمة الرقمية (SHA-256 / MD5 / CRC32):", "File checksum tool (SHA-256 / MD5 / CRC32):"));
+        if (m_btnCalcHash) m_btnCalcHash->SetLabel(Tr("فحص البصمات", "Verify Hashes"));
         if (m_btnAbout) m_btnAbout->SetLabel(L.btnAbout);
         if (m_btnGenPass) m_btnGenPass->SetLabel(L.btnGen);
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
@@ -3139,6 +3135,21 @@ private:
             m_lblEcoMode->SetLabel(Tr("الوضع الهادئ", "Eco Mode"));
             m_lblEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
                 "Reduces CPU and RAM usage so your device stays fast and quiet"));
+        }
+        if (m_lblRecovery) {
+            m_lblRecovery->SetLabel(Tr("تأمين للاسترجاع", "Recovery Record"));
+            m_lblRecovery->SetToolTip(Tr("ينشئ سجل حماية (Parity 5%) لإصلاح الأرشيف عند تلف القطاعات (اختياري)",
+                "Creates a 5% parity recovery record to repair damaged archives (optional)"));
+        }
+        if (m_txtHashVerify) {
+            const wxString verifyHint = Tr("الصق البصمة الرسمية هنا للمطابقة (SHA-256 / MD5 / CRC32)...",
+                "Paste expected hash here to verify (SHA-256 / MD5 / CRC32)...");
+            m_txtHashVerify->SetHint(verifyHint);
+#ifdef _WIN32
+            if (m_txtHashVerify->GetHWND()) {
+                SendMessageW((HWND)m_txtHashVerify->GetHWND(), EM_SETCUEBANNER, TRUE, (LPARAM)verifyHint.wc_str());
+            }
+#endif
         }
 
         if (m_txtCmpPass) {
@@ -3175,13 +3186,11 @@ private:
         UpdateFilesCountLabel();
         RefreshCompressEstimateLabel();
 
-        // ضبط ترتيب أزرار الشريط العلوي والمسافة الجانبية للشعار حسب اللغة
         if (m_topBar) {
             m_topBar->SetLayoutDirection(wxLayout_LeftToRight);
             if (wxSizer* topSizer = m_topBar->GetSizer()) {
                 topSizer->Clear(false);
                 if (L.isRTL) {
-                    // العربية: الإعدادات يساراً، ضغط ملف في الوسط، فك الضغط يميناً، ثم مسافة الشعار
                     topSizer->AddStretchSpacer(1);
                     topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
                     topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
@@ -3190,7 +3199,6 @@ private:
                     topSizer->AddSpacer(135);
                 }
                 else {
-                    // الإنجليزية: مسافة الشعار يساراً، ثم Extract، ثم Compress، ثم Settings
                     topSizer->AddSpacer(135);
                     topSizer->AddStretchSpacer(1);
                     topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
@@ -3213,6 +3221,8 @@ private:
         Refresh();
         Update();
     }
+
+
 
     void LoadRecentArchives() {
         wxConfig config("Arkiv");
@@ -5389,6 +5399,8 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
+
 
 
 
