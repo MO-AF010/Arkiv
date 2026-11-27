@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <wx/wx.h>
 #include <wx/file.h>
 #include <wx/filename.h>
@@ -288,3 +288,4 @@ namespace ArkivCore {
 };
 
 } // namespace ArkivCore
+
