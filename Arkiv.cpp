@@ -2814,7 +2814,7 @@ private:
     void OnShowAboutDialog() {
         const LangPack& L = m_langs[m_langIdx];
         wxDialog dlg(this, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xAD\xD9\x88\xD9\x84 \xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC Arkiv") : wxString("About Arkiv"),
+            L.isRTL ? wxString::FromUTF8("‫حول برنامج Arkiv‬") : wxString("About Arkiv"),
             wxDefaultPosition, wxSize(470, 355), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
         dlg.SetBackgroundColour(m_colBgDark);
@@ -5406,6 +5406,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
