@@ -258,27 +258,125 @@ namespace ArkivCore {
                 return false;
             }
 
+            wxLogNull suppressWxSysErrors;
             const wxString bakExe = curExe + ".bak";
             const wxString bakDll = curDll + ".bak";
-            wxRemoveFile(bakExe);
-            wxRemoveFile(bakDll);
+            if (wxFileExists(bakExe)) wxRemoveFile(bakExe);
+            if (wxFileExists(bakDll)) wxRemoveFile(bakDll);
 
             bool movedOldExe = wxRenameFile(curExe, bakExe);
             bool movedOldDll = wxFileExists(curDll) ? wxRenameFile(curDll, bakDll) : true;
 
-            if (!movedOldExe || !movedOldDll ||
-                !wxCopyFile(newExe, curExe, true) || !wxCopyFile(newDll, curDll, true)) {
-                if (wxFileExists(bakExe)) wxRenameFile(bakExe, curExe, true);
-                if (wxFileExists(bakDll)) wxRenameFile(bakDll, curDll, true);
+            if (movedOldExe && movedOldDll &&
+                wxCopyFile(newExe, curExe, true) && wxCopyFile(newDll, curDll, true)) {
+                if (wxFileExists(bakExe)) wxRemoveFile(bakExe);
+                if (wxFileExists(bakDll)) wxRemoveFile(bakDll);
                 wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
-                outError = "Could not replace engine files. Original engine restored.";
-                return false;
+                return true;
+ 
+           }
+
+            if (wxFileExists(bakExe) && !wxFileExists(curExe)) wxRenameFile(bakExe, curExe, true);
+            if (wxFileExists(bakDll) && !wxFileExists(curDll)) wxRenameFile(bakDll, curDll, true);
+
+            const wxString batPath = tempDir + "\\atomic_update.cmd";
+            {
+                wxFile bat(batPath, wxFile::write);
+                if (bat.IsOpened()) {
+                    wxString script;
+                    script << "@
+
+
+
+
+
+
+
+
+
+echo off\r\n"
+                           << "if exist \"" << bakExe << "\" del /f /q \"" << bakExe << "\"\r\n"
+                           << "if exist \"" << bakDll << "\" del /f /q \"" << bakDll << "\"\r\n"
+                           << "move /y \"" << curExe << "\" \"" << bakExe << "\" >nul || exit /b 1\r\n"
+                           << "if exist \"" << curDll << "\" move /y \"" << curDll << "\" \"" << bakDll << "\" >nul\r\n"
+ 
+
+
+
+
+                          << "copy /y \"" << newExe << "\" \"" << curExe << "\" >nul && copy /y \"" << newDll << "\" \"" << curDll << "\" >nul\r\n"
+                           << "if errorlevel 1 (\r\n"
+                           << "  if exist \"" << bakExe << "\" move /y \"" << bakExe << "\" \"" << curExe << "\" >nul\r\n"
+                           << "  if exist \"" << bakDll <<
+
+
+ "\" move /y \"" << bakDll << "\" \"" << curDll << "\" >nul\r\n"
+                           << "  exit /b 1\r\n"
+                           << ")\r\n"
+                   
+
+
+        << "if exist \"" << bakExe << "\" del /f /q \"" << bakExe << "\"\r\n"
+                           << "if exist \"" << bakDll << "\" del /f /q \"" << bakDll << "\"\r\n"
+                           << "exit /b 0\r\n";
+ 
+
+
+                   bat.Write(script);
+                }
             }
 
-            wxRemoveFile(bakExe);
-            wxRemoveFile(bakDll);
+
+
+
+            SHELLEXECUTEINFOW sei{};
+            sei.cbSize = sizeof(sei);
+ 
+
+
+           sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+            sei.lpVerb = L"runas";
+            sei.lpFile = L"cmd.exe";
+ 
+
+
+           wxString cmdParams = "/c \"" + batPath + "\"";
+            sei.lpParameters = cmdParams.wc_str();
+ 
+
+           sei.nShow = SW_HIDE;
+
+        
+
+    bool elevatedOk = false;
+            if (ShellExecuteExW(&sei) && sei.hProcess) {
+ 
+
+               WaitForSingleObject(sei.hProcess, 30000);
+                DWORD exitCode = 1;
+ 
+
+               GetExitCodeProcess(sei.hProcess, &exitCode);
+                CloseHandle(sei.hProcess);
+ 
+
+               elevatedOk = (exitCode == 0);
+            }
+
+
+
             wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
-            return true;
+ 
+
+           if (!elevatedOk) {
+                outError = "Administrator permission required to update engine in Program Files.";
+ 
+
+               return false;
+            }
+ 
+
+           return true;
 #else
             (void)downloadUrl; (void)alive;
             outError = "Automatic engine update is currently supported on Windows.";
@@ -288,4 +386,5 @@ namespace ArkivCore {
 };
 
 } // namespace ArkivCore
+
 
