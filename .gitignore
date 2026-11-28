@@ -18,3 +18,5 @@ Arkiv.ShellExtension/package/
 **/bin/
 **/obj/
 installer/
+
+*.pfx

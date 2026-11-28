@@ -1,9 +1,12 @@
-name: Build Cross-Platform Releases
+﻿name: Build Cross-Platform Releases
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-linux:
@@ -22,13 +25,49 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Arkiv-Linux-Releases
-          path: |
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+         path: |
+            installer/*.deb
+            installer/*Linux*-Portable.tar.gz
+      - name: Attach Linux Assets to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
             installer/*.deb
             installer/*Linux*-Portable.tar.gz
 
   build-macos:
     runs-on: macos-latest
-    steps:
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+   steps:
       - uses: actions/checkout@v4
       - name: Install Dependencies
         run: brew install cmake wxwidgets sevenzip
@@ -36,10 +75,36 @@ jobs:
         run: |
           sed -i '' 's/\r$//' packaging/macos/build-macos.sh
           chmod +x packaging/macos/build-macos.sh
-          ./packaging/macos/build-macos.sh
+ 
+
+
+
+
+
+
+
+         ./packaging/macos/build-macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Arkiv-macOS-Releases
           path: |
+            installer/*.dmg
+            in
+
+
+
+
+
+staller/*macOS-Portable.zip
+      - name: Attach macOS Assets to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+ 
+
+
+
+
+         files: |
             installer/*.dmg
             installer/*macOS-Portable.zip
