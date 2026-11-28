@@ -1705,7 +1705,7 @@ private:
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
         if (w < 730) w = 730;
         if (h < 560) h = 560;
-        SetSize(730, 560);
+        SetSize(740, 605);
         Centre();
     }
     void SaveSettings() {
@@ -3132,7 +3132,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             });
 
         // About Button
-        m_btnAbout = CreateStyledButton(page, wxID_ANY, "", m_colBtnGray, wxSize(260, 38));
+        m_btnAbout = CreateStyledButton(page, wxID_ANY, "", m_colBtnGray, wxSize(260, 34));
         m_btnAbout->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnShowAboutDialog(); });
 
         wxBoxSizer* prefsCol = new wxBoxSizer(wxVERTICAL);
@@ -5520,6 +5520,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
