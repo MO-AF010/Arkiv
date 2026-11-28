@@ -22,3 +22,11 @@ installer/
 *.pfx
 
 Arkiv.ShellExtension/
+
+*.pfx
+*.p12
+*.key
+*.snk
+*.msix
+Arkiv.ShellExtension/
+
