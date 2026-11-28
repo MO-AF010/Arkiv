@@ -50,7 +50,7 @@ jobs:
 
 
 
-          sed -i '' 's/\r$//' packaging/macos/build-macos.sh
+          perl -pi -e 's/\r$//' packaging/macos/build-macos.sh
           chmod +x packaging/macos/build-macos.sh
           ./packaging/macos/build-macos.sh
       - name: Attach macOS Release
