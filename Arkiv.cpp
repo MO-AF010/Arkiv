@@ -879,7 +879,7 @@ public:
             wxDEFAULT_FRAME_STYLE | wxCLIP_CHILDREN) {
         InitLanguages();
         LoadSettings();
-        m_ctxMenuEnabled = QueryContextMenuInstalled();
+        EnsureDefaultAssociations();
         InitColors();
         SetBackgroundColour(m_colBgDark);
         BuildInterface();
@@ -1370,6 +1370,78 @@ private:
     wxString Tr(const char* ar, const char* en) const { return wxString::FromUTF8(IsArabic() ? ar : en); }
     wxString RecentPlaceholder() const { return m_langs.at(m_langIdx).recentHint; }
     wxBitmap GrayIcon(const wxString& name) const { return CreateFlatIcon(name, 17, m_colBtnGray, m_colTextWhite); }
+
+    static void EnsureDefaultAssociations() {
+#ifdef _WIN32
+        const wxString exe = wxStandardPaths::Get().GetExecutablePath();
+        const wxString ico = wxFileName(exe).GetPath() + "\\Assets\\windows\\arkiv.ico";
+        struct Verb { const wchar_t* key; const wchar_t* title; const wchar_t* args; };
+        const Verb verbs[] = {
+            { L"Arkiv.Open", L"Open with Arkiv", L"--open" },
+            { L"Arkiv.ExtractHere", L"Extract here with Arkiv", L"--extract-here" },
+            { L"Arkiv.ExtractTo", L"Extract to folder with Arkiv", L"--extract" }
+        };
+        for (const wchar_t* extW : arkiv::kArchiveExtensions) {
+            const wxString ext(extW);
+            if (wxFileExists(ico)) {
+                wxRegKey iconKey(wxRegKey::HKCU, "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon");
+                if (iconKey.Create()) iconKey.SetValue("", "\"" + ico + "\",0");
+            }
+            for (const auto& verb : verbs) {
+                const wxString key = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(verb.key);
+                wxRegKey item(wxRegKey::HKCU, key);
+                if (item.Create()) {
+                    item.SetValue("", wxString(verb.title));
+                    if (wxFileExists(ico)) i
+
+
+
+
+
+tem.SetValue("Icon", "\"" + ico + "\",0");
+                }
+                wxRegKey command(wxRegKey::HKCU, key + "\\command");
+                if (command.Create()) {
+                    command.SetValue("", "\"" + exe + "\" " + wxString(verb.args) + " \"%1\"");
+                }
+            }
+ 
+
+
+
+
+
+
+       }
+#endif
+    }
+
+    static void EnsureDefaultAssociations() {
+#ifdef _WIN32
+        const wxString exe = wxStandardPaths::Get().GetExecutablePath();
+        const wxString ico = wxFileName(exe).GetPath() + "\\Assets\\windows\\arkiv.ico";
+        struct Verb { const wchar_t* key; const wchar_t* title; const wchar_t* args; };
+        const Verb verbs[] = {
+            { L"Arkiv.Open", L"Open with Arkiv", L"--open" },
+            { L"Arkiv.ExtractHere", L"Extract here with Arkiv", L"--extract-here" },
+            { L"Arkiv.ExtractTo", L"Extract to folder with Arkiv", L"--extract" }
+        };
+        for (const wchar_t* extW : arkiv::kArchiveExtensions) {
+            const wxString ext(extW);
+            if (wxFileExists(ico)) {
+                wxRegKey ik(wxRegKey::HKCU, "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon");
+                if (ik.Create()) ik.SetValue("", "\"" + ico + "\",0");
+            }
+            for (const auto& v : verbs) {
+                const wxString k = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(v.key);
+                wxRegKey it(wxRegKey::HKCU, k);
+                if (it.Create()) { it.SetValue("", wxString(v.title)); if (wxFileExists(ico)) it.SetValue("Icon", "\"" + ico + "\",0"); }
+                wxRegKey cmd(wxRegKey::HKCU, k + "\\command");
+                if (cmd.Create()) cmd.SetValue("", "\"" + exe + "\" " + wxString(v.args) + " \"%1\"");
+            }
+        }
+#endif
+    }
 
     static bool QueryContextMenuInstalled() {
 #ifdef _WIN32
@@ -2918,6 +2990,20 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         verRow->Add(lblVer, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
         verRow->Add(btnUpdate, 0, wxALIGN_CENTER_VERTICAL);
 
+        auto makeLink = [&](const wxString& text, const wxString& url) {
+            wxStaticText* lnk = new wxStaticText(panel, wxID_ANY, text);
+            lnk->SetForegroundColour(m_isDarkTheme ? wxColour(96, 165, 250) : wxColour(24, 105, 230));
+            wxFont lf = lnk->GetFont(); lf.SetPointSize(9); lf.SetUnderlined(true); lnk->SetFont(lf);
+            lnk->SetCursor(wxCursor(wxCURSOR_HAND));
+            lnk->Bind(wxEVT_LEFT_UP, [url](wxMouseEvent&) { wxLaunchDefaultBrowser(url); });
+            return lnk;
+        };
+        wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
+        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com/releases"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com/blob/main/SECURITY.md"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.com/issues"), 0);
+
         // Developer Credit
         wxStaticText* lblDev = new wxStaticText(panel, wxID_ANY,
             L.isRTL ? wxString::FromUTF8("\xD8\xAA\xD9\x85 \xD8\xA5\xD8\xB9\xD8\xAF\xD8\xA7\xD8\xAF \xD9\x88\xD8\xAA\xD8\xB7\xD9\x88\xD9\x8A\xD8\xB1 \xD8\xA7\xD9\x84\xD8\xA8\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85\xD8\xAC \xD8\xA8\xD9\x88\xD8\xA7\xD8\xB3\xD8\xB7\xD8\xA9:\xE2\x80\x8F MO-AF Al-Ammari")
@@ -2937,7 +3023,8 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         sizer->AddSpacer(18);
         sizer->Add(lblTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 12);
         sizer->Add(lblDesc, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
-        sizer->Add(verRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        sizer->Add(verRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
+        sizer->Add(linksRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
         sizer->Add(lblDev, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
         sizer->Add(btnClose, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
 
@@ -3027,8 +3114,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             SaveSettings();
             });
 
-        m_btnContextMenu = CreateStyledButton(page, ID_CHK_CTX, "", m_ctxMenuEnabled ? wxColour(46, 125, 50) : m_colBtnGray, wxSize(360, 38));
-        UpdateContextButtonStyle();
+        m_btnContextMenu = nullptr;
 
         // Checksum Section (SHA-256 / MD5 / CRC32 + Instant Verification)
         m_lblHashTitle = new wxStaticText(page, wxID_ANY, "File checksum tool (SHA-256 / MD5 / CRC32):", wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_HORIZONTAL);
@@ -3072,18 +3158,20 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         m_btnAbout = CreateStyledButton(page, wxID_ANY, "", m_colBtnGray, wxSize(260, 38));
         m_btnAbout->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnShowAboutDialog(); });
 
-        vbox->AddSpacer(6);
-        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
-        vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
-        vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
-        vbox->Add(m_chkOpenAfterExt, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 6);
-        vbox->Add(m_chkEcoMode, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
-        vbox->Add(m_btnContextMenu, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
-        vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 4);
-        vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
-        vbox->Add(subHashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
-        vbox->Add(verifyRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
-        vbox->Add(m_btnAbout, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        wxBoxSizer* prefsCol = new wxBoxSizer(wxVERTICAL);
+        prefsCol->Add(m_chkOpenAfterExt, 0, wxEXPAND | wxBOTTOM, 8);
+        prefsCol->Add(m_chkEcoMode, 0, wxEXPAND);
+
+        vbox->AddSpacer(12);
+        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
+        vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        vbox->Add(prefsCol, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
+        vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
+        vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
+        vbox->Add(subHashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
+        vbox->Add(verifyRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+        vbox->Add(m_btnAbout, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
 
         page->SetSizer(vbox);
         return page;
@@ -4941,7 +5029,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         }
 
         SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-        m_ctxMenuEnabled = QueryContextMenuInstalled();
+        EnsureDefaultAssociations();
         UpdateContextButtonStyle();
 
         if (success) {
@@ -5456,6 +5544,8 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
+
 
 
 
