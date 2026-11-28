@@ -75,10 +75,7 @@ public:
         const uint64_t totalBlocks = (origSize + blockSize - 1) / blockSize;
         const uint64_t numStripes = (totalBlocks + stripeCount - 1) / stripeCount;
         wxFileName fn(archivePath);
-        outRepairedPat
-
-
-h = fn.GetPathWithSep() + fn.GetName() + "_repaired." + fn.GetExt();
+        outRepairedPath = fn.GetPathWithSep() + fn.GetName() + "_repaired." + fn.GetExt();
         wxFile out;
         if (!out.Open(outRepairedPath, wxFile::write)) return false;
 
@@ -165,3 +162,4 @@ h = fn.GetPathWithSep() + fn.GetName() + "_repaired." + fn.GetExt();
 };
 
 }
+
