@@ -1,7 +1,7 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -e
 
-VERSION="1.1.0"
+VERSION="1.5.0"
 cmake -B build-macos -DCMAKE_BUILD_TYPE=Release
 cmake --build build-macos -j"$(sysctl -n hw.ncpu)"
 
