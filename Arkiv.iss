@@ -1,4 +1,4 @@
-﻿; ============================================================
+; ============================================================
 ;  Arkiv installer (Inno Setup 6.3 or newer)  -  port of Arkiva.iss for the C++/CMake build.
 ;  Put this file in the project folder (next to CMakeLists.txt).
 ;  Before compiling:
@@ -48,6 +48,8 @@ Name: "assoc"; Description: "Make Arkiv available as the program for archive fil
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
 [Files]
+Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ATTRIBUTION.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 ; Only what is needed at run time (7z engine + icons); the .icns file is for macOS and is skipped.
 Source: "Assets\*"; DestDir: "{app}\Assets"; Excludes: "*.icns"; Flags: ignoreversion recursesubdirs createallsubdirs

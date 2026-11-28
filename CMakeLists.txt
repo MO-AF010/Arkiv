@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.21)
 
 if(WIN32)
     project(Arkiv VERSION 1.5.0 LANGUAGES CXX RC)
@@ -138,6 +138,7 @@ else()
     install(DIRECTORY Assets/png/ DESTINATION share/arkiv/Assets/png)
     install(DIRECTORY Assets/linux/hicolor/ DESTINATION share/icons/hicolor)
     install(FILES packaging/linux/arkiv.desktop DESTINATION share/applications)
+    install(FILES LICENSE ATTRIBUTION.md DESTINATION share/doc/arkiv)
 endif()
 
 
