@@ -1384,113 +1384,41 @@ private:
         for (const wchar_t* extW : arkiv::kArchiveExtensions) {
             const wxString ext(extW);
             if (wxFileExists(ico)) {
-                wxRegKey iconKey(wxRegKey::HKCU, "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon");
-                if (iconKey.Create()) iconKey.SetValue("", "\"" + ico + "\",0");
-            }
-            for (const auto& verb : verbs) {
-                const wxString key = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(verb.key);
-                wxRegKey item(wxRegKey::HKCU, key);
-                if (item.Create()) {
-                    item.SetValue("", wxString(verb.title));
-                    if (wxFileExists(ico)) i
-
-
-
-
-
-tem.SetValue("Icon", "\"" + ico + "\",0");
-                }
-                wxRegKey command(wxRegKey::HKCU, key + "\\command");
-                if (command.Create()) {
-                    command.SetValue("", "\"" + exe + "\" " + wxString(verb.args) + " \"%1\"");
-                }
-            }
- 
-
-
-
-
-
-
-       }
-#endif
-    }
-
-    static void EnsureDefaultAssociations() {
-#ifdef _WIN32
-        const wxString exe = wxStandardPaths::Get().GetExecutablePath();
-        const wxString ico = wxFileName(exe).GetPath() + "\\Assets\\windows\\arkiv.ico";
-        struct Verb { const wchar_t* key; const wchar_t* title; const wchar_t* args; };
-        const Verb verbs[] = {
-            { L"Arkiv.Open", L"Open with Arkiv", L"--open" },
-            { L"Arkiv.ExtractHere", L"Extract here with Arkiv", L"--extract-here" },
-            { L"Arkiv.ExtractTo", L"Extract to folder with Arkiv", L"--extract" }
-        };
-        for (const wchar_t* extW : arkiv::kArchiveExtensions) {
-            const wxString ext(extW);
-            if (wxFileExists(ico)) {
                 wxRegKey ik(wxRegKey::HKCU, "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon");
                 if (ik.Create()) ik.SetValue("", "\"" + ico + "\",0");
             }
             for (const auto& v : verbs) {
-                const wxString k = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(v.key);
-                wxRegKey it(wxRegKey::HKCU, k);
-                if (it.Create()) { it.SetValue("", wxString(v.title)); if (wxFileExists(ico)) it.SetValue("Icon", "\"" + ico + "\",0"); }
-                wxRegKey cmd(wxRegKey::HKCU, k + "\\command");
-                if (cmd.Create()) cmd.SetValue("", "\"" + exe + "\" " + wxString(v.args) + " \"%1\"");
-            }
-        }
-#endif
-    }
-
-    static void EnsureDefaultAssociations() {
-#ifdef _WIN32
-        const wxString exe = wxStandardPaths::Get().GetExecutablePath();
-        const wxString ico = wxFileName(exe).GetPath() + "\\Assets\\windows\\arkiv.ico";
-        struct Verb { const wchar_t* key; const wchar_t* title; const wchar_t* args; };
-        const Verb verbs[] = {
-            { L"Arkiv.Open", L"Open with Arkiv", L"--open" },
-            { L"Arkiv.ExtractHere", L"Extract here with Arkiv", L"--extract-here" },
-            { L"Arkiv.ExtractTo", L"Extract to folder with Arkiv", L"--extract" }
-        };
-        for (const wchar_t* extW : arkiv::kArchiveExtensions) {
-            const wxString ext(extW);
-            if (wxFileExists(ico)) {
-                wxString ikPath = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon";
-                wxRegKey ik(wxRegKey::HKCU, ikPath);
-                if (ik.Create()) ik.SetValue("", "\"" + ico + "\",0");
-            }
-            for (const auto& v : verbs) {
-
-
-
                 wxString k = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(v.key);
                 wxRegKey regIt(wxRegKey::HKCU, k);
                 if (regIt.Create()) {
+
+
+
+
+
                     regIt.SetValue("", wxString(v.title));
                     if (wxFileExists(ico)) regIt.SetValue("Icon", "\"" + ico + "\",0");
                 }
                 wxRegKey regCmd(wxRegKey::HKCU, k + "\\command");
-
-
-
-
-
-
-
                 if (regCmd.Create()) {
                     regCmd.SetValue("", "\"" + exe + "\" " + wxString(v.args) + " \"%1\"");
+
+
+
+
+
+
                 }
             }
         }
 #endif
-
-
-
-
-
-
     }
+
+
+
+
+
+
 
     static bool QueryContextMenuInstalled() {
 #ifdef _WIN32
@@ -3048,24 +2976,10 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             return lnk;
         };
         wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
-        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com/releases"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com/blob/main/SECURITY.md"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.com/issues"), 0);
-
-        auto makeLink = [&](const wxString& text, const wxString& url) {
-            wxStaticText* lnk = new wxStaticText(panel, wxID_ANY, text);
-            lnk->SetForegroundColour(m_isDarkTheme ? wxColour(96, 165, 250) : wxColour(24, 105, 230));
-            wxFont lf = lnk->GetFont(); lf.SetPointSize(9); lf.SetUnderlined(true); lnk->SetFont(lf);
-            lnk->SetCursor(wxCursor(wxCURSOR_HAND));
-            lnk->Bind(wxEVT_LEFT_UP, [url](wxMouseEvent&) { wxLaunchDefaultBrowser(url); });
-            return lnk;
-        };
-        wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
-        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com/releases"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com/blob/main/SECURITY.md"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.com/issues"), 0);
+        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com/MO-AF010/Arkiv"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.com"), 0);
 
         // Developer Credit
         wxStaticText* lblDev = new wxStaticText(panel, wxID_ANY,
@@ -3224,16 +3138,15 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         wxBoxSizer* prefsCol = new wxBoxSizer(wxVERTICAL);
         prefsCol->Add(m_chkOpenAfterExt, 0, wxEXPAND | wxBOTTOM, 8);
         prefsCol->Add(m_chkEcoMode, 0, wxEXPAND);
-
-        vbox->AddSpacer(12);
-        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        vbox->AddSpacer(14);
+        vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
         vbox->Add(themeRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
         vbox->Add(langRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
-        vbox->Add(prefsCol, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
+        vbox->Add(prefsCol, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 20);
         vbox->Add(m_lblHashTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 8);
         vbox->Add(hashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
         vbox->Add(subHashRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
-        vbox->Add(verifyRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+        vbox->Add(verifyRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 20);
         vbox->Add(m_btnAbout, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
 
         page->SetSizer(vbox);
@@ -5607,8 +5520,6 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
-
-
 
 
 
