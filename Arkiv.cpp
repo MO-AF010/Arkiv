@@ -3136,7 +3136,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         m_btnAbout->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnShowAboutDialog(); });
 
         wxBoxSizer* prefsCol = new wxBoxSizer(wxVERTICAL);
-        prefsCol->Add(m_chkOpenAfterExt, 0, wxEXPAND | wxBOTTOM, 8);
+        prefsCol->Add(m_chkOpenAfterExt, 0, wxEXPAND | wxBOTTOM, 4);
         prefsCol->Add(m_chkEcoMode, 0, wxEXPAND);
         vbox->AddSpacer(14);
         vbox->Add(m_lblSetTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
@@ -3244,7 +3244,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
         if (m_lblDeleteAfter) m_lblDeleteAfter->SetLabel(L.chkDeleteAfter);
         if (m_chkEcoMode) {
-            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU & RAM)"));
+            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU / RAM)"));
             m_chkEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
                 "Reduces CPU and RAM usage so your device stays fast and quiet"));
         }
@@ -5520,6 +5520,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 

@@ -5,4 +5,5 @@
 * **Memory & Clipboard Hardening**: Wipes passwords via SecureZeroMemory and clears clipboard after 30s.
 * **Verified Engine Updates**: Fetches only stable /releases/latest from mcmilk/7-Zip-zstd with atomic rollback.
 
-Report issues at: https://github.com/issues
+Report issues at: https://github.com/MO-AF010/Arkiv/issues
+
