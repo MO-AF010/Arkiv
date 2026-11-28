@@ -40,6 +40,7 @@
 #include "AdaptiveEngine.h"
 #include "ZstdEngine.h"
 #include "EngineUpdater.h"
+#include "ArkivGuard.h"
 
 
 #ifdef _WIN32
@@ -2650,7 +2651,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.4.0";
+        const wxString currentVer = "1.5.0";
         wxDialog dlg(this, wxID_ANY, Tr("‫تحديث Arkiv‬", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2948,7 +2949,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.4.0") : wxString("Version: 1.4.0"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.5.0") : wxString("Version: 1.5.0"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();
@@ -4127,8 +4128,8 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
 
     void OnBrowseSource(wxCommandEvent&) {
-        wxFileDialog dlg(this, m_langs[m_langIdx].cmpSrc, "", "", "All files (*.*)|*.*", wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-        if (dlg.ShowModal() == wxID_OK) SetCompressSource(dlg.GetPath());
+        wxFileDialog dlg(this, m_langs[m_langIdx].cmpSrc, "", "", "All files (*.*)|*.*", wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
+        if (dlg.ShowModal() == wxID_OK) { wxArrayString paths; dlg.GetPaths(paths); if (paths.GetCount() == 1) SetCompressSource(paths.Item(0)); else if (paths.GetCount() > 1) { wxString joined; for (size_t i = 0; i < paths.GetCount(); ++i) { if (i > 0) joined += " | "; joined += paths.Item(i); } m_txtCmpSrc->SetValue(joined); wxFileName fn(paths.Item(0)); int fmt = std::max(0, m_choiceFormat->GetSelection()); m_txtCmpDest->SetValue(fn.GetPathWithSep() + "Archive" + SuffixForFormat(fmt)); } }
         else ForceRepaintInputs();
     }
 
@@ -4312,6 +4313,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             wxMessageBox(op == Op::Test ? Tr("\xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xB3\xD9\x84\xD9\x8A\xD9\x85 \xD9\x88\xD9\x84\xD8\xA7 \xD8\xAA\xD9\x88\xD8\xAC\xD8\xAF \xD8\xA3\xD8\xAE\xD8\xB7\xD8\xA7\xD8\xA1.", "The archive is healthy. No errors were found.")
                 : Tr("\xD8\xAA\xD9\x85\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD8\xA8\xD9\x86\xD8\xAC\xD8\xA7\xD8\xAD!", "Operation completed successfully!"),
                 "Arkiv", wxICON_INFORMATION, this);
+            if (op == Op::Extract && !openDir.IsEmpty() && wxDirExists(openDir) && m_txtExtFile) { ArkivCore::SecurityAndRepair::PropagateZoneIdentifier(m_txtExtFile->GetValue().Trim(), openDir); }
             if (op == Op::Extract && m_chkOpenAfterExt->GetValue() && !openDir.IsEmpty() && wxDirExists(openDir)) {
 #ifdef _WIN32
                 ShellExecuteW(nullptr, L"open", openDir.wc_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -4359,6 +4361,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             return;
         }
 
+        if (op == Op::Test && m_txtExtFile) { const wxString badArc = m_txtExtFile->GetValue().Trim(); const bool hasRec = wxFileExists(badArc + ".arkrec"); const wxString qMsg = hasRec ? Tr("الأرشيف تالف، ولكن يوجد ملف حماية (.arkrec) بجانبه.\nهل تريد إصلاح الأرشيف الآن؟", "Archive is corrupted, but a Recovery Record (.arkrec) was found.\nDo you want to repair it now?") : Tr("الأرشيف تالف. هل تريد محاولة استنقاذ الملفات السليمة المتبقية منه؟", "Archive is corrupted. Do you want to attempt salvaging remaining intact files?"); if (wxMessageBox(qMsg, "Arkiv Smart Repair", wxYES_NO | wxICON_WARNING, this) == wxYES) { wxString repairedPath; if (hasRec && ArkivCore::SecurityAndRepair::RepairArchiveWithParity(badArc, repairedPath)) { SetExtractSource(repairedPath, true); wxMessageBox(Tr("تم ترميم الأرشيف بنجاح وحفظه باسم:\n", "Archive repaired successfully and saved as:\n") + repairedPath, "Arkiv", wxICON_INFORMATION, this); return; } wxFileName fn(badArc); wxString salvageDir = fn.GetPathWithSep() + fn.GetName() + "_salvaged"; wxFileName::Mkdir(salvageDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL); Run7zCommand(Op::Extract, "x " + QuoteArg(badArc) + " " + QuoteArg("-o" + salvageDir) + " -y", salvageDir); return; } }
         SetStatusMessage(Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9", "Operation failed"), true);
         const wxString hint = isPasswordIssue
             ? Tr("\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1 \xD8\xBA\xD9\x8A\xD8\xB1 \xD8\xB5\xD8\xAD\xD9\x8A\xD8\xAD\xD8\xA9 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD9\x85\xD8\xAD\xD9\x85\xD9\x8A \xD8\xA8\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "The password is wrong, or the archive is password protected.\n")
@@ -4619,8 +4622,11 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                 "Arkiv", wxICON_WARNING, this);
             return;
         }
-        const bool srcIsDir = wxDirExists(src);
-        if (!srcIsDir && !wxFileExists(src)) {
+        wxArrayString multiSources = wxSplit(src, '|');
+        for (size_t i = 0; i < multiSources.GetCount(); ++i) multiSources.Item(i) = TrimTrailingSlash(multiSources.Item(i).Trim(true).Trim(false));
+        const bool isMulti = multiSources.GetCount() > 1;
+        const bool srcIsDir = !isMulti && wxDirExists(src);
+        if (!isMulti && !srcIsDir && !wxFileExists(src)) {
             wxMessageBox(Tr("المصدر المحدد غير موجود.", "The selected source does not exist."), "Arkiv", wxICON_ERROR, this);
             return;
         }
@@ -5520,6 +5526,7 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
 
 
 
