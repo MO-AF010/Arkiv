@@ -20,3 +20,5 @@ Arkiv.ShellExtension/package/
 installer/
 
 *.pfx
+
+Arkiv.ShellExtension/
