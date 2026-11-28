@@ -11,6 +11,10 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <sys/sysctl.h>
+#include <mach/mach.h>
+#include <unistd.h>
 #else
 #include <sys/resource.h>
 #include <unistd.h>
@@ -51,6 +55,17 @@ namespace ArkivCore {
             if (GlobalMemoryStatusEx(&mem)) {
                 p.totalRamMB = mem.ullTotalPhys / (1024ULL * 1024ULL);
                 p.availRamMB = mem.ullAvailPhys / (1024ULL * 1024ULL);
+            }
+#elif defined(__APPLE__)
+            uint64_t memBytes = 0; size_t len = sizeof(memBytes);
+            if (sysctlbyname("hw.memsize", &memBytes, &len, nullptr, 0) == 0 && memBytes > 0) {
+                p.totalRamMB = memBytes / (1024ULL * 1024ULL);
+                p.availRamMB = p.totalRamMB / 2;
+                vm_size_t pgSize = 4096; host_page_size(mach_host_self(), &pgSize);
+                vm_statistics64_data_t vmStat{}; mach_msg_type_number_t cnt = HOST_VM_INFO64_COUNT;
+                if (host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vmStat), &cnt) == KERN_SUCCESS) {
+                    p.availRamMB = (static_cast<uint64_t>(vmStat.free_count + vmStat.inactive_count) * pgSize) / (1024ULL * 1024ULL);
+                }
             }
 #else
             long pages = sysconf(_SC_PHYS_PAGES);
