@@ -2975,11 +2975,11 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             lnk->Bind(wxEVT_LEFT_UP, [url](wxMouseEvent&) { wxLaunchDefaultBrowser(url); });
             return lnk;
         };
-        wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
-        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com/MO-AF010/Arkiv"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.com"), 0);
+                wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
+        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.comMO-AF010/Arkiv"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.comMO-AF010/Arkiv/releases"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.comMO-AF010/Arkiv/blob/main/SECURITY.md"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.comMO-AF010/Arkiv/issues"), 0);
 
         // Developer Credit
         wxStaticText* lblDev = new wxStaticText(panel, wxID_ANY,
@@ -5520,6 +5520,8 @@ public:
 };
 
 wxIMPLEMENT_APP(ArkivApp);
+
+
 
 
 
