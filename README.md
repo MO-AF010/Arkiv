@@ -18,7 +18,9 @@
   </p>
 </div>
 ---
+
 ## Why Arkiv?
+
 **Arkiv** is engineered in native C++17 and **wxWidgets**, powered by **7-Zip-zstd**. Unlike bloated Electron wrappers or ad-supported archivers, Arkiv delivers near-zero idle RAM usage, crash-safe atomic file operations, and built-in defenses against modern archive exploits.
 
 ### Feature Comparison
