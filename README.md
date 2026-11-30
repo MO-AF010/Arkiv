@@ -5,7 +5,7 @@
   <p><kbd>Release v1.5.1</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
   <p>
     <a href="https://github.com"><img src="https://shields.io" alt="Arkiv CI" /></a>
-    <a href="https://github.com"><img src="https://shields.io" alt="Latest Release" /></a>
+    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>Latest Release: v1.5.1</kbd></a>
   </p>
   <p>
     <a href="https://github.com"><strong>Download Latest Installer</strong></a> •
