@@ -1,14 +1,14 @@
-<div align="center">
+﻿<div align="center">
   <img src="Assets/png/arkiv-256.png" alt="Arkiv Logo" width="110" height="110" />
   <h1>Arkiv</h1>
   <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes & Multi-Layer Security Shield</strong></p>
-  <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.5.1</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows آ· Linux آ· macOS</kbd> &nbsp; <kbd>14 Languages آ· Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
   <p>
-    <a href="https://github.com"><strong>Download Latest Installer</strong></a> •
-    <a href="#modular-architecture">Architecture</a> •
-    <a href="#building-from-source">Build from Source</a> •
-    <a href="CONTRIBUTING.md">Contributing</a> •
-    <a href="README.ar.md">النسخة العربية</a>
+    <a href="https://github.com"><strong>Download Latest Installer</strong></a> â€¢
+    <a href="#modular-architecture">Architecture</a> â€¢
+    <a href="#building-from-source">Build from Source</a> â€¢
+    <a href="CONTRIBUTING.md">Contributing</a> â€¢
+    <a href="README.ar.md">ط§ظ„ظ†ط³ط®ط© ط§ظ„ط¹ط±ط¨ظٹط©</a>
   </p>
 </div>
 
@@ -39,15 +39,15 @@
 
 Arkiv follows a clean separation-of-concerns design so contributors can work independently on UI, dialogs, security, or shell integration without risking regressions:
 
-- **`main.cpp`** — Application entry point, DPI awareness & CLI argument routing
-- **`Arkiv.h` / `Arkiv.cpp`** — Main tabbed workspace (Extract, Compress, Preview, Hash, Settings)
-- **`ArkivTheme.h`** — Dark/Light theme palettes, DWM styling & 14-language localization tables
-- **`ArkivControls.h`** — Custom GPU-friendly `FlatButton`, vector icons & owner-drawn controls
-- **`ArkivDialogs.h`** — Custom RTL-aware message boxes & multi-archive naming dialogs
-- **`ArkivQuickJob.h`** — Lightweight background progress window for Explorer context-menu jobs
-- **`ArkivGuard.h`** — Security shield (MotW propagation, Zip-Slip & Zip-Bomb protection)
-- **`AdaptiveEngine.h` / `ZstdEngine.h` / `EngineUpdater.h`** — Compression engines & atomic updater
-- **`ArkivShell.cpp`** — Windows 11 `IExplorerCommand` shell extension DLL
+- **`main.cpp`** â€” Application entry point, DPI awareness & CLI argument routing
+- **`Arkiv.h` / `Arkiv.cpp`** â€” Main tabbed workspace (Extract, Compress, Preview, Hash, Settings)
+- **`ArkivTheme.h`** â€” Dark/Light theme palettes, DWM styling & 14-language localization tables
+- **`ArkivControls.h`** â€” Custom GPU-friendly `FlatButton`, vector icons & owner-drawn controls
+- **`ArkivDialogs.h`** â€” Custom RTL-aware message boxes & multi-archive naming dialogs
+- **`ArkivQuickJob.h`** â€” Lightweight background progress window for Explorer context-menu jobs
+- **`ArkivGuard.h`** â€” Security shield (MotW propagation, Zip-Slip & Zip-Bomb protection)
+- **`AdaptiveEngine.h` / `ZstdEngine.h` / `EngineUpdater.h`** â€” Compression engines & atomic updater
+- **`ArkivShell.cpp`** â€” Windows 11 `IExplorerCommand` shell extension DLL
 
 ## Building from Source
 
