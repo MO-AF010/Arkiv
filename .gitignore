@@ -34,3 +34,5 @@ Arkiv.ShellExtension/
 # Backup & temporary files
 *.bak
 *.tmp
+
+*.aps

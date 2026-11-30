@@ -1,3 +1,0 @@
-# Arkiv
-Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes & Multi-Layer Security Shield
-...
