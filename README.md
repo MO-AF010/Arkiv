@@ -1,10 +1,8 @@
-﻿<div align="center">
+<div align="center">
   <img src="Assets/png/arkiv-256.png" alt="Arkiv Logo" width="110" height="110" />
   <h1>Arkiv</h1>
   <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes & Multi-Layer Security Shield</strong></p>
-  <p>
   <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
-  </p>
   <p>
     <a href="https://github.com"><strong>Download Latest Installer</strong></a> •
     <a href="#modular-architecture">Architecture</a> •
@@ -21,11 +19,12 @@
 **Arkiv** is engineered in native C++17 and **wxWidgets**, powered by **7-Zip-zstd**. Unlike bloated Electron wrappers or ad-supported archivers, Arkiv delivers near-zero idle RAM usage, crash-safe atomic file operations, and built-in defenses against modern archive exploits.
 
 ### Feature Comparison
+
 | Feature | Arkiv | WinRAR | 7-Zip |
 | :--- | :---: | :---: | :---: |
 | **Price & Ads** | **100% Free, Zero Ads** | Paid / Nag | Free |
 | **Cross-Platform GUI** | **Windows, Linux, macOS** | Windows Only | Windows / CLI |
-| **Languages & RTL** | **14 Languages (Native Arabic RTL)** | Multi | Multi |
+| **Languages & RTL** | **Multi** | Multi | Multi |
 | **Atomic Crash-Safe Writes** | **Yes (`.arkiv.tmp` staging)** | No | No |
 | **100% Auto Integrity Audit** | **Yes (Automatic post-write)** | Manual | Manual |
 | **Smart Archive Repair** | **Yes (`.arkrec` parity + Salvage)** | Partial | No |
@@ -35,7 +34,9 @@
 | **Multi-Hash Verifier** | **SHA-256 + MD5 + CRC32** | No | Partial |
 
 ---
+
 ## Modular Architecture
+
 Arkiv follows a clean separation-of-concerns design so contributors can work independently on UI, dialogs, security, or shell integration without risking regressions:
 
 - **`main.cpp`** — Application entry point, DPI awareness & CLI argument routing
@@ -49,17 +50,20 @@ Arkiv follows a clean separation-of-concerns design so contributors can work ind
 - **`ArkivShell.cpp`** — Windows 11 `IExplorerCommand` shell extension DLL
 
 ## Building from Source
+
 ```powershell
 cmake --preset x64-release
 cmake --build --preset x64-release
 ```
+
 To build the complete Windows installer (`ArkivSetup.exe`):
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Build-Installer.ps1
 ```
 
-
 ## Contributing & Security
+
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on submitting Pull Requests.
 - Review [SECURITY.md](SECURITY.md) for security policy and reporting.
 - Licensed under [LICENSE](LICENSE) | Third-party notices in [ATTRIBUTION.md](ATTRIBUTION.md).
