@@ -37,7 +37,7 @@ public:
         arkiv::ApplyWindowTheme(this, pal.bgDark, qDark, appIcon);
         wxPanel* panel = new wxPanel(this); panel->SetBackgroundColour(pal.bgDark);
         wxBoxSizer* box = new wxBoxSizer(wxVERTICAL);
-        m_label = new wxStaticText(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_MIDDLE);
+        m_label = new wxStaticText(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
         m_label->SetForegroundColour(pal.textWhite);
         wxFont qFont = m_label->GetFont(); qFont.SetPointSize(10); qFont.SetWeight(wxFONTWEIGHT_BOLD); m_label->SetFont(qFont);
         m_gauge = new wxGauge(panel, wxID_ANY, 100, wxDefaultPosition, wxSize(-1, 16), wxGA_HORIZONTAL | wxGA_SMOOTH);
@@ -119,7 +119,7 @@ private:
     }
     void Fail(const wxString& message) {
         wxConfig cfg("Arkiv");
-        const bool isDark = cfg.ReadBool("DarkTheme", true);
+        DWORD appsLight = 1, sz = sizeof(appsLight); RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &appsLight, &sz); const bool isDark = cfg.ReadBool("DarkTheme", appsLight == 0);
         const bool isRtl = (cfg.ReadLong("LangIndex", 0) == 0);
 
 
