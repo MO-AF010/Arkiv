@@ -119,7 +119,11 @@ private:
     }
     void Fail(const wxString& message) {
         wxConfig cfg("Arkiv");
+        #ifdef _WIN32
         DWORD appsLight = 1, sz = sizeof(appsLight); RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &appsLight, &sz); const bool isDark = cfg.ReadBool("DarkTheme", appsLight == 0);
+#else
+        const bool isDark = cfg.ReadBool("DarkTheme", true);
+#endif
         const bool isRtl = (cfg.ReadLong("LangIndex", 0) == 0);
 
 

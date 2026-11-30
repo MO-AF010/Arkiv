@@ -1,68 +1,33 @@
 ﻿name: Arkiv CI (Windows x64)
-
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-
 jobs:
   build-windows:
     name: Build C++17 Core & Shell Extension (x64)
     runs-on: windows-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup MSVC x64 developer environment
-        uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-
-      - name: Cache vcpkg binary packages
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: |
             ~\AppData\Local\vcpkg\archives
             build\vcpkg_installed
           key: vcpkg-x64-static-${{ hashFiles('vcpkg.json') }}
-         
-
-
-
-
-
-
-
-
-
- restore-keys: |
+          restore-keys: |
             vcpkg-x64-static-
-
-      - name: Configure & Build Arkiv.exe (x64-Release)
+      - name: Configure & Build Arkiv.exe
         shell: pwsh
         run: |
-          $toolchain = "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-          cmake -B build -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_TOOLCHAIN_FILE="$toolchain" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          $tc = "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$tc" -DVCPKG_TARGET_TRIPLET=x64-windows-static
           cmake --build build --config Release
-
-
-
-
-
-
-
-
-
-
-
-
-
-      - name: Build ArkivShell.dll (Windows 11 Context Menu)
+      - name: Build ArkivShell.dll
         shell: pwsh
         run: |
           cl /nologo /O2 /EHsc /std:c++17 /DUNICODE /D_UNICODE /LD ArkivShell.cpp /Fe:build/ArkivShell.dll /link /DEF:ArkivShell.def shlwapi.lib shell32.lib ole32.lib advapi32.lib
