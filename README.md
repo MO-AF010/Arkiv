@@ -3,11 +3,11 @@
   <h1>Arkiv</h1>
   <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes & Multi-Layer Security Shield</strong></p>
   <p>
-    <a href="https://github.com"><img src="https://shields.io" alt="Latest Release" /></a>
-    <a href="https://github.com"><img src="https://shields.io" alt="Downloads" /></a>
-    <a href="LICENSE"><img src="https://shields.io" alt="License" /></a>
-    <img src="https://shields.io" alt="C++17" />
-    <img src="https://shields.io" alt="Platforms" />
+  <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.5.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
   </p>
   <p>
     <a href="https://github.com"><strong>Download Latest Installer</strong></a> •
@@ -17,6 +17,7 @@
     <a href="README.ar.md">النسخة العربية</a>
   </p>
 </div>
+
 ---
 
 ## Why Arkiv?
@@ -36,6 +37,7 @@
 | **Zstd Turbo Compression** | **Built-in (`-t7z` / `-tzip` / `.zst`)** | No | Fork Only |
 | **Secure Wipe & RAM Zeroing** | **Yes (`SecureZeroMemory`)** | Partial | No |
 | **Multi-Hash Verifier** | **SHA-256 + MD5 + CRC32** | No | Partial |
+
 ---
 ## Modular Architecture
 Arkiv follows a clean separation-of-concerns design so contributors can work independently on UI, dialogs, security, or shell integration without risking regressions:
