@@ -30,3 +30,7 @@ Arkiv.ShellExtension/
 *.msix
 Arkiv.ShellExtension/
 
+
+# Backup & temporary files
+*.bak
+*.tmp

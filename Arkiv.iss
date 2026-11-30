@@ -1,4 +1,4 @@
-; ============================================================
+﻿; ============================================================
 ;  Arkiv installer (Inno Setup 6.3 or newer)  -  port of Arkiva.iss for the C++/CMake build.
 ;  Put this file in the project folder (next to CMakeLists.txt).
 ;  Before compiling:
@@ -7,7 +7,7 @@
 ; ============================================================
 
 #define AppName "Arkiv"
-#define AppVersion "1.4.0"
+#define AppVersion "1.5.0"
 #define AppPublisher "Arkiv"
 #define AppExe "Arkiv.exe"
 #define BuildDir "out\build\x64-release"

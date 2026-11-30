@@ -1,31 +1,65 @@
-# Arkiv - Modern, Ultra-Fast Cross-Platform Archive Manager
+﻿<div align="center">
+  <img src="Assets/png/arkiv-256.png" alt="Arkiv Logo" width="110" height="110" />
+  <h1>Arkiv</h1>
+  <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes & Multi-Layer Security Shield</strong></p>
+  <p>
+    <a href="https://github.com"><img src="https://shields.io" alt="Latest Release" /></a>
+    <a href="https://github.com"><img src="https://shields.io" alt="Downloads" /></a>
+    <a href="LICENSE"><img src="https://shields.io" alt="License" /></a>
+    <img src="https://shields.io" alt="C++17" />
+    <img src="https://shields.io" alt="Platforms" />
+  </p>
+  <p>
+    <a href="https://github.com"><strong>Download Latest Installer</strong></a> •
+    <a href="#modular-architecture">Architecture</a> •
+    <a href="#building-from-source">Build from Source</a> •
+    <a href="CONTRIBUTING.md">Contributing</a> •
+    <a href="README.ar.md">النسخة العربية</a>
+  </p>
+</div>
+---
+## Why Arkiv?
+**Arkiv** is engineered in native C++17 and **wxWidgets**, powered by **7-Zip-zstd**. Unlike bloated Electron wrappers or ad-supported archivers, Arkiv delivers near-zero idle RAM usage, crash-safe atomic file operations, and built-in defenses against modern archive exploits.
 
-Native C++ archive manager powered by **7-Zip-zstd** with atomic crash-safe writes, automatic integrity verification, multi-layer extraction security, and zero ads.
-
-## Supported Languages (14 Languages)
-Arkiv features instant one-click language switching with full native Right-to-Left (**RTL**) mirroring for Arabic:
-* **العربية (Arabic - Native RTL)** | **English** | **Français (French)** | **Español (Spanish)**
-* **Deutsch (German)** | **Türkçe (Turkish)** | **Русский (Russian)** | **中文 (简体) (Chinese Simplified)**
-* **Português (Portuguese)** | **Italiano (Italian)** | **日本語 (Japanese)** | **한국어 (Korean)**
-* **हिन्दी (Hindi)** | **Bahasa Indonesia (Indonesian)**
-
-## Feature Comparison
-
+### Feature Comparison
 | Feature | Arkiv | WinRAR | 7-Zip |
 | :--- | :---: | :---: | :---: |
 | **Price & Ads** | **100% Free, Zero Ads** | Paid / Nag | Free |
-| **Platforms** | **Windows, Linux, macOS** | Windows Only | Windows / CLI |
-| **Languages** | **14 Languages (with Native Arabic RTL)** | Multi | Multi |
-| **Atomic Crash-Safe Writes** | **Yes (.arkiv.tmp)** | No | No |
-| **100% Auto Integrity Audit** | **Yes (Automatic)** | Manual | Manual |
-| **Smart Archive Repair** | **Yes (.arkrec + Salvage)** | Partial | No |
+| **Cross-Platform GUI** | **Windows, Linux, macOS** | Windows Only | Windows / CLI |
+| **Languages & RTL** | **14 Languages (Native Arabic RTL)** | Multi | Multi |
+| **Atomic Crash-Safe Writes** | **Yes (`.arkiv.tmp` staging)** | No | No |
+| **100% Auto Integrity Audit** | **Yes (Automatic post-write)** | Manual | Manual |
+| **Smart Archive Repair** | **Yes (`.arkrec` parity + Salvage)** | Partial | No |
 | **Extraction Security Shield** | **MotW + Zip-Slip + Zip-Bomb** | Partial | No |
-| **Zstd Turbo Compression** | **Built-in** | No | Fork Only |
-| **Secure Wipe & RAM Zeroing** | **Yes** | Partial | No |
+| **Zstd Turbo Compression** | **Built-in (`-t7z` / `-tzip` / `.zst`)** | No | Fork Only |
+| **Secure Wipe & RAM Zeroing** | **Yes (`SecureZeroMemory`)** | Partial | No |
 | **Multi-Hash Verifier** | **SHA-256 + MD5 + CRC32** | No | Partial |
+---
+## Modular Architecture
+Arkiv follows a clean separation-of-concerns design so contributors can work independently on UI, dialogs, security, or shell integration without risking regressions:
 
-## Downloads & Documentation
-* [Releases & Installers (Windows, Linux, macOS)](https://github.com/MO-AF010/Arkiv/releases)
-* [Security Policy](SECURITY.md)
-* [Open-Source Licenses & Attribution](ATTRIBUTION.md)
-* [License](LICENSE)
+- **`main.cpp`** — Application entry point, DPI awareness & CLI argument routing
+- **`Arkiv.h` / `Arkiv.cpp`** — Main tabbed workspace (Extract, Compress, Preview, Hash, Settings)
+- **`ArkivTheme.h`** — Dark/Light theme palettes, DWM styling & 14-language localization tables
+- **`ArkivControls.h`** — Custom GPU-friendly `FlatButton`, vector icons & owner-drawn controls
+- **`ArkivDialogs.h`** — Custom RTL-aware message boxes & multi-archive naming dialogs
+- **`ArkivQuickJob.h`** — Lightweight background progress window for Explorer context-menu jobs
+- **`ArkivGuard.h`** — Security shield (MotW propagation, Zip-Slip & Zip-Bomb protection)
+- **`AdaptiveEngine.h` / `ZstdEngine.h` / `EngineUpdater.h`** — Compression engines & atomic updater
+- **`ArkivShell.cpp`** — Windows 11 `IExplorerCommand` shell extension DLL
+
+## Building from Source
+```powershell
+cmake --preset x64-release
+cmake --build --preset x64-release
+```
+To build the complete Windows installer (`ArkivSetup.exe`):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Build-Installer.ps1
+```
+
+
+## Contributing & Security
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on submitting Pull Requests.
+- Review [SECURITY.md](SECURITY.md) for security policy and reporting.
+- Licensed under [LICENSE](LICENSE) | Third-party notices in [ATTRIBUTION.md](ATTRIBUTION.md).

@@ -1,4 +1,5 @@
-﻿#include <wx/wx.h>
+﻿#include "Arkiv.h"
+#include <wx/wx.h>
 #include <wx/simplebook.h>
 #include <wx/splitter.h>
 #include <wx/gauge.h>
@@ -41,6 +42,9 @@
 #include "ZstdEngine.h"
 #include "EngineUpdater.h"
 #include "ArkivGuard.h"
+#include "ArkivTheme.h"
+#include "ArkivControls.h"
+#include "ArkivDialogs.h"
 
 
 #ifdef _WIN32
@@ -70,7 +74,7 @@ extern char** environ;
 #endif
 
 
-static wxString QuoteArg(const wxString& value) {
+wxString QuoteArg(const wxString& value) {
     const std::wstring input = value.ToStdWstring();
     std::wstring output = L"\"";
     size_t backslashes = 0;
@@ -104,29 +108,29 @@ static wxString ArchiveFileFilter() {
     return "Archives (" + masks + ")|" + masks + "|All files (*.*)|*.*";
 }
 
-static bool IsArabicUi() {
+bool IsArabicUi() {
     wxConfig config("Arkiv");
     return config.ReadLong("LangIndex", 0) == 0;
 }
 
-static wxString TrimTrailingSlash(wxString path) {
+wxString TrimTrailingSlash(wxString path) {
     while (path.length() > 3 && (path.EndsWith("\\") || path.EndsWith("/"))) path.RemoveLast();
     return path;
 }
 
-static wxString Utf8OrRaw(const std::string& raw) {
+wxString Utf8OrRaw(const std::string& raw) {
     wxString text = wxString::FromUTF8(raw.c_str(), raw.size());
     if (text.empty() && !raw.empty()) text = wxString::From8BitData(raw.c_str(), raw.size());
     return text;
 }
 
-static bool LooksLikePasswordError(const wxString& text) {
+bool LooksLikePasswordError(const wxString& text) {
     return text.Contains("Wrong password") || text.Contains("Enter password") ||
            text.Contains("Can not open encrypted archive") ||
            text.Contains("Data Error in encrypted file");
 }
 
-static wxString CleanOutputTail(const std::string& raw, size_t maxChars = 600) {
+wxString CleanOutputTail(const std::string& raw, size_t maxChars = 600) {
     std::string cleaned;
     cleaned.reserve(raw.size());
     for (char c : raw) if (c != '\b' && c != '\r') cleaned += c;
@@ -194,137 +198,6 @@ static wxString FormatWithCommas(unsigned long long n) {
 // -------------------------------------------------------------------------
 // Icon Generation
 // -------------------------------------------------------------------------
-static wxBitmap CreateFlatIcon(const wxString& name, int size = 17,
-    const wxColour& moonCutout = wxColour(72, 76, 84),
-    const wxColour& ink = *wxWHITE) {
-    wxBitmap blank(size, size, 32);
-    wxImage blankImg = blank.ConvertToImage();
-    blankImg.InitAlpha();
-    std::memset(blankImg.GetAlpha(), 0, size * size);
-    std::memset(blankImg.GetData(), 0, size * size * 3);
-    wxBitmap bmp(blankImg);
-    bmp.UseAlpha();
-
-    wxMemoryDC dc(bmp);
-    std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-    if (gc) {
-        gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
-        const wxBrush inkBrush(ink);
-        wxGraphicsPenInfo penInfo(ink);
-        penInfo.Width(1.8f).Cap(wxCAP_ROUND).Join(wxJOIN_ROUND);
-        gc->SetPen(gc->CreatePen(penInfo));
-        gc->SetBrush(*wxTRANSPARENT_BRUSH);
-        const double s = size;
-
-        if (name == "extract") {
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->SetBrush(inkBrush);
-            gc->DrawRectangle(s * 0.41, s * 0.14, s * 0.18, s * 0.36);
-            wxGraphicsPath arrow = gc->CreatePath();
-            arrow.MoveToPoint(s * 0.24, s * 0.48);
-            arrow.AddLineToPoint(s * 0.76, s * 0.48);
-            arrow.AddLineToPoint(s * 0.50, s * 0.74);
-            arrow.CloseSubpath();
-            gc->FillPath(arrow);
-            gc->DrawRoundedRectangle(s * 0.16, s * 0.80, s * 0.68, s * 0.11, 1.5);
-        }
-        else if (name == "compress") {
-            gc->SetBrush(inkBrush);
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->DrawRoundedRectangle(s * 0.12, s * 0.26, s * 0.76, s * 0.56, 2.0);
-            gc->DrawRoundedRectangle(s * 0.12, s * 0.16, s * 0.36, s * 0.16, 1.5);
-            gc->SetBrush(wxBrush(wxColour(22, 92, 178)));
-            for (int row = 0; row < 5; ++row) {
-                double y = s * (0.28 + row * 0.10);
-                double x = (row % 2 == 0) ? s * 0.44 : s * 0.50;
-                gc->DrawRectangle(x, y, s * 0.06, s * 0.055);
-            }
-        }
-        else if (name == "settings") {
-            const double cx = s * 0.50;
-            const double cy = s * 0.50;
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->SetBrush(inkBrush);
-            for (int i = 0; i < 8; ++i) {
-                double a = i * 3.14159265 / 4.0;
-                gc->PushState();
-                gc->Translate(cx, cy);
-                gc->Rotate(a);
-                gc->DrawRoundedRectangle(-s * 0.085, -s * 0.43, s * 0.17, s * 0.19, 1.2);
-                gc->PopState();
-            }
-            gc->DrawEllipse(s * 0.21, s * 0.21, s * 0.58, s * 0.58);
-            gc->SetBrush(wxBrush(moonCutout));
-            gc->DrawEllipse(s * 0.36, s * 0.36, s * 0.28, s * 0.28);
-        }
-        else if (name == "folder") {
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->SetBrush(inkBrush);
-            gc->DrawRoundedRectangle(s * 0.12, s * 0.30, s * 0.76, s * 0.50, 2.0);
-            gc->DrawRoundedRectangle(s * 0.12, s * 0.21, s * 0.36, s * 0.15, 1.5);
-        }
-        else if (name == "check") {
-            gc->StrokeLine(s * 0.20, s * 0.54, s * 0.43, s * 0.75);
-            gc->StrokeLine(s * 0.43, s * 0.75, s * 0.80, s * 0.27);
-        }
-        else if (name == "moon") {
-            gc->SetBrush(inkBrush);
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->DrawEllipse(s * 0.22, s * 0.16, s * 0.64, s * 0.68);
-            gc->SetBrush(wxBrush(moonCutout));
-            gc->DrawEllipse(s * 0.14, s * 0.08, s * 0.54, s * 0.56);
-        }
-        else if (name == "sun") {
-            gc->DrawEllipse(s * 0.32, s * 0.32, s * 0.36, s * 0.36);
-            for (int i = 0; i < 8; ++i) {
-                double a = i * 3.14159265 / 4.0;
-                gc->StrokeLine(s * 0.5 + std::cos(a) * s * 0.28, s * 0.5 + std::sin(a) * s * 0.28,
-                    s * 0.5 + std::cos(a) * s * 0.43, s * 0.5 + std::sin(a) * s * 0.43);
-            }
-        }
-        else if (name == "shield") {
-            wxGraphicsPath p = gc->CreatePath();
-            p.MoveToPoint(s * 0.5, s * 0.14);
-            p.AddLineToPoint(s * 0.82, s * 0.26);
-            p.AddLineToPoint(s * 0.82, s * 0.54);
-            p.AddQuadCurveToPoint(s * 0.82, s * 0.78, s * 0.5, s * 0.88);
-            p.AddQuadCurveToPoint(s * 0.18, s * 0.78, s * 0.18, s * 0.54);
-            p.AddLineToPoint(s * 0.18, s * 0.26);
-            p.CloseSubpath();
-            gc->SetBrush(inkBrush);
-            gc->FillPath(p);
-            wxGraphicsPenInfo sPen(moonCutout);
-            sPen.Width(1.8f).Cap(wxCAP_ROUND);
-            gc->SetPen(gc->CreatePen(sPen));
-            gc->StrokeLine(s * 0.35, s * 0.52, s * 0.46, s * 0.63);
-            gc->StrokeLine(s * 0.46, s * 0.63, s * 0.66, s * 0.39);
-        }
-        else if (name == "key") {
-            wxGraphicsPenInfo kPen(ink);
-            kPen.Width(1.8f).Cap(wxCAP_ROUND);
-            gc->SetPen(gc->CreatePen(kPen));
-            gc->SetBrush(*wxTRANSPARENT_BRUSH);
-            gc->DrawEllipse(s * 0.14, s * 0.30, s * 0.34, s * 0.34);
-            gc->StrokeLine(s * 0.48, s * 0.47, s * 0.86, s * 0.47);
-            gc->StrokeLine(s * 0.70, s * 0.47, s * 0.70, s * 0.66);
-            gc->StrokeLine(s * 0.84, s * 0.47, s * 0.84, s * 0.62);
-        }
-        else if (name == "link") {
-            wxGraphicsPath p = gc->CreatePath();
-            p.MoveToPoint(s * 0.24, s * 0.14);
-            p.AddLineToPoint(s * 0.60, s * 0.14);
-            p.AddLineToPoint(s * 0.76, s * 0.30);
-            p.AddLineToPoint(s * 0.76, s * 0.86);
-            p.AddLineToPoint(s * 0.24, s * 0.86);
-            p.CloseSubpath();
-            gc->StrokePath(p);
-            gc->StrokeLine(s * 0.60, s * 0.14, s * 0.60, s * 0.30);
-            gc->StrokeLine(s * 0.60, s * 0.30, s * 0.76, s * 0.30);
-        }
-    }
-    dc.SelectObject(wxNullBitmap);
-    return bmp;
-}
 
 
 
@@ -334,7 +207,7 @@ struct SevenZipResult {
     std::string output;
 };
 
-static SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args,
+SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args,
     const std::function<void(int)>& onPercent, size_t maxOutput = 32768) {
     SevenZipResult result;
 
@@ -479,164 +352,6 @@ static SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString&
 
 
 
-class ArkivQuickJobFrame : public wxFrame {
-public:
-    enum class Kind { ExtractHere, ExtractTo, QuickCompress7z, QuickCompressZip };
-
-    ArkivQuickJobFrame(Kind kind, const wxString& source)
-        : wxFrame(nullptr, wxID_ANY, "Arkiv", wxDefaultPosition, wxSize(440, 150),
-            wxCAPTION | wxSYSTEM_MENU | wxMINIMIZE_BOX | wxCLIP_CHILDREN),
-        m_kind(kind), m_source(source), m_arabic(IsArabicUi()) {
-        m_appDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
-
-        const wxString pngCandidates[] = {
-            m_appDir + wxFILE_SEP_PATH + "Assets" + wxFILE_SEP_PATH + "png" + wxFILE_SEP_PATH + "arkiv-256.png",
-            m_appDir + "/../Resources/Assets/png/arkiv-256.png",
-            m_appDir + "/../share/arkiv/Assets/png/arkiv-256.png"
-        };
-        for (const auto& pngPath : pngCandidates) {
-            if (wxFileExists(pngPath)) {
-                wxImage img(pngPath, wxBITMAP_TYPE_PNG);
-                if (img.IsOk()) { wxIcon icon; icon.CopyFromBitmap(wxBitmap(img)); SetIcon(icon); }
-                break;
-            }
-        }
-
-        wxConfig qCfg("Arkiv");
-        const bool qDark = qCfg.ReadBool("DarkTheme", true);
-        const wxColour qBg = qDark ? wxColour(45, 49, 56) : wxColour(231, 237, 246);
-        const wxColour qFg = qDark ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
-        SetBackgroundColour(qBg);
-#ifdef _WIN32
-        if (HWND qHwnd = (HWND)GetHWND()) {
-            BOOL useDark = qDark ? TRUE : FALSE;
-            DwmSetWindowAttribute(qHwnd, 20, &useDark, sizeof(useDark));
-            DwmSetWindowAttribute(qHwnd, 19, &useDark, sizeof(useDark));
-            COLORREF capCol = RGB(qBg.Red(), qBg.Green(), qBg.Blue());
-            DwmSetWindowAttribute(qHwnd, 35, &capCol, sizeof(capCol));
-            DWORD cornerPref = 2;
-            DwmSetWindowAttribute(qHwnd, 33, &cornerPref, sizeof(cornerPref));
-        }
-#endif
-        wxPanel* panel = new wxPanel(this);
-        panel->SetBackgroundColour(qBg);
-        wxBoxSizer* box = new wxBoxSizer(wxVERTICAL);
-        m_label = new wxStaticText(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_MIDDLE);
-        m_label->SetForegroundColour(qFg);
-        wxFont qFont = m_label->GetFont();
-        qFont.SetPointSize(10);
-        qFont.SetWeight(wxFONTWEIGHT_BOLD);
-        m_label->SetFont(qFont);
-        m_gauge = new wxGauge(panel, wxID_ANY, 100, wxDefaultPosition, wxSize(-1, 16), wxGA_HORIZONTAL | wxGA_SMOOTH);
-        box->AddStretchSpacer(1);
-        box->Add(m_label, 0, wxEXPAND | wxLEFT | wxRIGHT, 20);
-        box->AddSpacer(10);
-        box->Add(m_gauge, 0, wxEXPAND | wxLEFT | wxRIGHT, 20);
-        box->AddStretchSpacer(1);
-        panel->SetSizer(box);
-        if (m_arabic) { SetLayoutDirection(wxLayout_RightToLeft); panel->SetLayoutDirection(wxLayout_RightToLeft); }
-
-        wxFileName fn(source);
-        const wxString verb = (kind == Kind::QuickCompress7z || kind == Kind::QuickCompressZip)
-            ? (m_arabic ? wxString::FromUTF8("جاري الضغط: ") : wxString("Compressing: "))
-            : (m_arabic ? wxString::FromUTF8("جاري فك الضغط: ") : wxString("Extracting: "));
-        m_label->SetLabel(verb + fn.GetFullName());
-
-        Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent& e) {
-            if (m_running.load() && e.CanVeto()) { e.Veto(); return; }
-            e.Skip();
-            });
-        CentreOnScreen();
-        CallAfter([this]() { StartJob(wxString()); });
-    }
-
-private:
-    Kind m_kind;
-    wxString m_source, m_appDir;
-    bool m_arabic;
-    int m_attempts = 0;
-    std::atomic_bool m_running{ false };
-    wxStaticText* m_label = nullptr;
-    wxGauge* m_gauge = nullptr;
-
-    void StartJob(const wxString& password) {
-        const wxString dir = wxFileName(m_source).GetPath();
-        wxString args;
-        if (m_kind == Kind::QuickCompress7z || m_kind == Kind::QuickCompressZip) {
-            if (!wxFileExists(m_source) && !wxDirExists(m_source)) { Fail(m_arabic ? wxString::FromUTF8("المصدر المحدد غير موجود.") : wxString("The selected item no longer exists.")); return; }
-            if (m_kind == Kind::QuickCompress7z)
-                args = "a -t7z -mx=9 -y -bsp1 " + QuoteArg(m_source + ".7z") + " " + QuoteArg(m_source);
-            else
-                args = "a -tzip -mx=9 -y -bsp1 " + QuoteArg(m_source + ".zip") + " " + QuoteArg(m_source);
-        }
-        else {
-            if (!wxFileExists(m_source)) { Fail(m_arabic ? wxString::FromUTF8("ملف الأرشيف غير موجود.") : wxString("The archive file no longer exists.")); return; }
-            wxString out = dir;
-            if (m_kind == Kind::ExtractTo) {
-                wxString baseOut = TrimTrailingSlash(dir) + wxFILE_SEP_PATH + wxString(arkiv::ArchiveBaseName(m_source.ToStdWstring()));
-                out = baseOut;
-                if (wxFileExists(out) && !wxDirExists(out)) {
-                    out = baseOut + "_extracted";
-                    int suffix = 2;
-                    while (wxFileExists(out) && !wxDirExists(out)) {
-                        out = baseOut + wxString::Format("_extracted_%d", suffix++);
-                    }
-                }
-                if (!wxDirExists(out)) wxFileName::Mkdir(out, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
-            }
-            out = TrimTrailingSlash(out);
-            args = "x " + QuoteArg(m_source) + " " + QuoteArg("-o" + out) + " -y -bsp1";
-        }
-        if (!password.IsEmpty()) args += " " + QuoteArg("-p" + password);
-
-        if (!IsShown()) Show();
-        m_gauge->SetValue(0);
-        m_running = true;
-        const wxString appDir = m_appDir;
-        std::thread([this, appDir, args]() {
-            SevenZipResult r = RunSevenZipCapture(appDir, args, [this](int pct) {
-                CallAfter([this, pct]() { m_gauge->SetValue(pct); });
-                });
-            CallAfter([this, r]() { OnJobDone(r); });
-            }).detach();
-    }
-
-
-
-    void OnJobDone(const SevenZipResult& r) {
-        m_running = false;
-        if (r.launchError == 0 && r.exitCode == 0) { Close(true); return; }
-
-        const wxString text = Utf8OrRaw(r.output);
-        const bool needsPassword = (r.launchError == 0) && (m_kind != Kind::QuickCompress7z && m_kind != Kind::QuickCompressZip) &&
-            LooksLikePasswordError(text);
-        if (needsPassword && m_attempts < 3) {
-            ++m_attempts;
-            wxPasswordEntryDialog dlg(this,
-                m_arabic ? wxString::FromUTF8("الأرشيف محمي بكلمة مرور. أدخل كلمة المرور:") : wxString("This archive is password protected. Enter the password:"),
-                "Arkiv");
-            if (dlg.ShowModal() == wxID_OK) { StartJob(dlg.GetValue()); return; }
-            Close(true);
-            return;
-        }
-        if (r.launchError == 2 || r.launchError == 3)
-            Fail(m_arabic ? wxString::FromUTF8("تعذر العثور على محرك الضغط (7z / 7zz). تأكد من تثبيت ملفات البرنامج.")
-                : wxString("The 7-Zip engine (7z / 7zz) was not found. Please verify the installation files."));
-        else if (r.launchError != 0)
-            Fail(wxString::Format("System error: %lu", (unsigned long)r.launchError));
-        else if (r.exitCode == 1)
-            Fail(m_arabic ? wxString::FromUTF8("اكتملت العملية مع تحذيرات.") : wxString("Completed with warnings."));
-        else
-            Fail((m_arabic ? wxString::FromUTF8("فشلت العملية.\n") : wxString("Operation failed.\n")) +
-                wxString::Format("7-Zip exit code: %lu\n\n", (unsigned long)r.exitCode) + CleanOutputTail(r.output));
-    }
-
-
-    void Fail(const wxString& message) {
-        wxMessageBox(message, "Arkiv", wxICON_ERROR, this);
-        Close(true);
-    }
-};
 
 
 enum {
@@ -671,207 +386,6 @@ struct ArchiveEntry {
 
 
 // Custom Flat Button with Icon support
-class FlatButton : public wxPanel {
-public:
-    FlatButton(wxWindow* parent, wxWindowID id, const wxString& label, const wxBitmap& icon,
-        const wxColour& bg, const wxColour& textCol, const wxSize& size)
-        : wxPanel(parent, id, wxDefaultPosition, size, wxBORDER_NONE), m_bg(bg), m_textCol(textCol), m_label(label), m_icon(icon) {
-        SetLayoutDirection(wxLayout_LeftToRight);
-        SetBackgroundColour(bg);
-        SetMinSize(size);
-        SetBackgroundStyle(wxBG_STYLE_PAINT);
-
-        Bind(wxEVT_PAINT, [this](wxPaintEvent& e) { OnPaint(e); });
-        Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { OnMouseDown(e); });
-        Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& e) { OnMouseUp(e); });
-        Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent& e) { OnMouseLeave(e); });
-        Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent& e) { OnMouseEnter(e); });
-    }
-
-    void SetLabel(const wxString& label) { m_label = label; Refresh(); }
-    void SetBitmap(const wxBitmap& bmp) { m_icon = bmp; Refresh(); }
-    bool SetForegroundColour(const wxColour& col) override {
-        m_textCol = col;
-        bool res = wxPanel::SetForegroundColour(col);
-        Refresh();
-        return res;
-    }
-    wxColour GetForegroundColour() const { return m_textCol; }
-
-    bool SetBackgroundColour(const wxColour& col) override {
-        m_bg = col;
-        bool res = wxPanel::SetBackgroundColour(col);
-        Refresh();
-        return res;
-    }
-
-    wxColour GetBackgroundColour() const { return m_bg; }
-    void SetTopTabStyle(bool v) { m_isTopTab = v; Refresh(); }
-
-private:
-    wxColour m_bg;
-    wxColour m_textCol;
-    wxString m_label;
-    wxBitmap m_icon;
-    bool m_hover = false;
-    bool m_pressed = false;
-    bool m_isTopTab = false;
-
-    void OnPaint(wxPaintEvent&) {
-        wxAutoBufferedPaintDC dc(this);
-        wxSize sz = GetClientSize();
-
-        if (m_isTopTab) {
-            std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-            if (gc) {
-                gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
-                wxGraphicsBrush barBg = gc->CreateLinearGradientBrush(
-                    0, -11.0, 0, 53.0,
-                    wxColour(18, 108, 245), wxColour(4, 66, 196));
-                gc->SetBrush(barBg);
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
-
-                const bool isActive = (m_bg.Red() > 30 || m_bg.Green() > 95);
-                const double rad = 11.0;
-
-                // ظل سفلي ناعم للزر
-                gc->SetBrush(wxBrush(wxColour(2, 32, 110, isActive ? 95 : 55)));
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->DrawRoundedRectangle(1.0, 2.0, sz.GetWidth() - 2.0, sz.GetHeight() - 2.5, rad);
-
-                // تعبئة الزر بتدرّج زجاجي أزرق
-                wxColour topCol = isActive ? wxColour(42, 148, 255, 235) : wxColour(24, 118, 248, 150);
-                wxColour botCol = isActive ? wxColour(10, 92, 224, 245) : wxColour(8, 76, 204, 165);
-                if (m_hover && !m_pressed) {
-                    topCol = wxColour(64, 165, 255, 245);
-                    botCol = wxColour(18, 106, 236, 245);
-                }
-                wxGraphicsBrush btnGrad = gc->CreateLinearGradientBrush(
-                    0, 0.5, 0, sz.GetHeight() - 1.5, topCol, botCol);
-                gc->SetBrush(btnGrad);
-                gc->SetPen(wxPen(wxColour(175, 222, 255, isActive ? 190 : 110), 1.1));
-                gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 2.0, rad);
-
-                // لمعة علوية رفيعة داخل الزر
-                gc->SetPen(wxPen(wxColour(255, 255, 255, isActive ? 95 : 45), 1.0));
-                gc->StrokeLine(rad, 1.6, sz.GetWidth() - rad, 1.6);
-            }
-        }
-        else {
-            wxColour parentBg = GetParent() ? GetParent()->GetBackgroundColour() : m_bg;
-            dc.SetBackground(wxBrush(parentBg));
-            dc.Clear();
-
-            const bool isLightParent = parentBg.GetLuminance() > 0.5;
-            const bool isLightBtn = m_bg.GetLuminance() > 0.5;
-            const wxColour baseBorder = isLightParent ? wxColour(0, 0, 0, 45) : wxColour(255, 255, 255, 28);
-
-            std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-            if (gc) {
-                gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
-                gc->SetBrush(wxBrush(m_bg));
-                gc->SetPen(wxPen(baseBorder, 1));
-                gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
-
-                if (m_hover && !m_pressed) {
-                    wxColour hoverFill = isLightBtn ? wxColour(0, 0, 0, 14) : wxColour(255, 255, 255, 22);
-                    wxColour hoverBorder = isLightParent ? wxColour(0, 0, 0, 70) : wxColour(255, 255, 255, 45);
-                    gc->SetBrush(wxBrush(hoverFill));
-                    gc->SetPen(wxPen(hoverBorder, 1));
-                    gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
-                }
-                if (m_pressed) {
-                    gc->SetBrush(wxBrush(wxColour(0, 0, 0, 35)));
-                    gc->SetPen(wxPen(wxColour(0, 0, 0, 65), 1));
-                    gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 1.0, 8.0);
-                }
-            }
-        }
-
-        int iconW = m_icon.IsOk() ? m_icon.GetWidth() : 0;
-        int spacing = (iconW > 0 && !m_label.IsEmpty()) ? 8 : 0;
-
-        dc.SetFont(GetFont());
-        wxSize textSz = dc.GetTextExtent(m_label);
-
-        int totalW = iconW + spacing + textSz.GetWidth();
-        int startX = (sz.GetWidth() - totalW) / 2;
-        int startY = (sz.GetHeight() - std::max(iconW, textSz.GetHeight())) / 2;
-
-        if (m_icon.IsOk()) {
-            dc.DrawBitmap(m_icon, startX, startY + (std::max(iconW, textSz.GetHeight()) - iconW) / 2, true);
-        }
-
-        dc.SetTextForeground(m_textCol);
-        dc.DrawText(m_label, startX + iconW + spacing, startY + (std::max(iconW, textSz.GetHeight()) - textSz.GetHeight()) / 2);
-    }
-
-    void OnMouseDown(wxMouseEvent&) { m_pressed = true; Refresh(); }
-    void OnMouseUp(wxMouseEvent& e) {
-        m_pressed = false;
-        Refresh();
-        if (GetClientRect().Contains(e.GetPosition())) {
-            wxCommandEvent evt(wxEVT_BUTTON, GetId());
-            evt.SetEventObject(this);
-            ProcessWindowEvent(evt);
-        }
-    }
-
-    void OnMouseLeave(wxMouseEvent&) { m_hover = false; m_pressed = false; Refresh(); }
-    void OnMouseEnter(wxMouseEvent&) { m_hover = true; Refresh(); }
-};
-
-class CenteredComboBox : public wxOwnerDrawnComboBox {
-public:
-    using wxOwnerDrawnComboBox::wxOwnerDrawnComboBox;
-
-protected:
-    void OnDrawItem(wxDC& dc, const wxRect& rect, int item, int flags) const override {
-        if (item == wxNOT_FOUND) return;
-
-        const bool isControl = (flags & wxODCB_PAINTING_CONTROL) != 0;
-        const bool isSelected = !isControl && ((flags & wxODCB_PAINTING_SELECTED) != 0);
-
-        wxColour bg = isSelected
-            ? wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT)
-            : GetBackgroundColour();
-
-        wxColour fg = isSelected
-            ? wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT)
-            : GetForegroundColour();
-
-        dc.SetBrush(wxBrush(bg));
-        dc.SetPen(*wxTRANSPARENT_PEN);
-        dc.DrawRectangle(rect);
-
-        dc.SetFont(GetFont());
-        dc.SetTextForeground(fg);
-        dc.DrawLabel(GetString(item), rect, wxALIGN_CENTER);
-    }
-
-
-
-    void OnDrawBackground(wxDC& dc, const wxRect& rect, int item, int flags) const override {
-        (void)item;
-        const bool isControl = (flags & wxODCB_PAINTING_CONTROL) != 0;
-        const bool isSelected = !isControl && ((flags & wxODCB_PAINTING_SELECTED) != 0);
-
-        wxColour bg = isSelected
-            ? wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT)
-            : GetBackgroundColour();
-
-        dc.SetBrush(wxBrush(bg));
-        dc.SetPen(*wxTRANSPARENT_PEN);
-        dc.DrawRectangle(rect);
-    }
-
-    wxCoord OnMeasureItem(size_t) const override {
-        return 30;
-    }
-};
-
-
 class ArkivFrame : public wxFrame {
 public:
 #define wxMessageBox ArkivMsgBox
@@ -1583,115 +1097,15 @@ private:
     }
 
     void InitColors() {
-        m_colBgDark = m_isDarkTheme ? wxColour(45, 49, 56) : wxColour(231, 237, 246);
-        m_colInputDark = m_isDarkTheme ? wxColour(30, 33, 38) : wxColour(255, 255, 255);
-        m_colTopBlue = wxColour(16, 82, 190);
-        m_colBtnBlue = wxColour(24, 105, 230);
-        m_colBtnGray = m_isDarkTheme ? wxColour(68, 73, 82) : wxColour(216, 224, 236);
-        m_colTextWhite = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
-        m_colTextMuted = m_isDarkTheme ? wxColour(195, 200, 208) : wxColour(82, 90, 100);
-        m_colInputText = m_isDarkTheme ? wxColour(255, 255, 255) : wxColour(22, 28, 38);
+        auto p = arkiv::ThemePalette::Create(m_isDarkTheme);
+        m_colBgDark = p.bgDark; m_colInputDark = p.inputDark; m_colTopBlue = p.topBlue;
+        m_colBtnBlue = p.btnBlue; m_colBtnGray = p.btnGray; m_colTextWhite = p.textWhite;
+        m_colTextMuted = p.textMuted; m_colInputText = p.inputText;
     }
-
     int ArkivMsgBox(const wxString& message, const wxString& caption = "Arkiv",
         long style = wxOK | wxICON_INFORMATION, wxWindow* parent = nullptr) {
-        wxWindow* host = parent ? parent : this;
-        wxDialog dlg(host, wxID_ANY, caption, wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE);
-        dlg.SetLayoutDirection(wxLayout_LeftToRight);
-        dlg.SetBackgroundColour(m_colBgDark);
-        if (GetIcon().IsOk()) dlg.SetIcon(GetIcon());
-
-#ifdef _WIN32
-        if (HWND hwnd = (HWND)dlg.GetHWND()) {
-            BOOL useDark = m_isDarkTheme ? TRUE : FALSE;
-            DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
-            DwmSetWindowAttribute(hwnd, 19, &useDark, sizeof(useDark));
-            COLORREF capCol = RGB(m_colBgDark.Red(), m_colBgDark.Green(), m_colBgDark.Blue());
-            DwmSetWindowAttribute(hwnd, 35, &capCol, sizeof(capCol));
-            DWORD cornerPref = 2;
-            DwmSetWindowAttribute(hwnd, 33, &cornerPref, sizeof(cornerPref));
-        }
-#endif
-
-        const LangPack& L = m_langs.at(m_langIdx);
-        wxPanel* panel = new wxPanel(&dlg);
-        panel->SetBackgroundColour(m_colBgDark);
-        if (L.isRTL) panel->SetLayoutDirection(wxLayout_RightToLeft);
-
-        wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
-        wxBoxSizer* contentRow = new wxBoxSizer(wxHORIZONTAL);
-
-        wxColour badgeCol = m_colBtnBlue;
-        wxString badgeTxt = "i";
-        if (style & wxICON_ERROR) { badgeCol = wxColour(211, 47, 47); badgeTxt = "!"; }
-        else if (style & wxICON_WARNING) { badgeCol = wxColour(230, 138, 0); badgeTxt = "!"; }
-        else if (style & wxICON_QUESTION) { badgeCol = wxColour(24, 118, 224); badgeTxt = "?"; }
-
-        wxPanel* badge = new wxPanel(panel, wxID_ANY, wxDefaultPosition, wxSize(36, 36));
-        badge->SetBackgroundStyle(wxBG_STYLE_PAINT);
-        badge->Bind(wxEVT_PAINT, [this, badge, badgeCol, badgeTxt](wxPaintEvent&) {
-            wxAutoBufferedPaintDC dc(badge);
-            dc.SetBackground(wxBrush(m_colBgDark));
-            dc.Clear();
-            if (wxGraphicsContext* gc = wxGraphicsContext::Create(dc)) {
-                gc->SetBrush(wxBrush(badgeCol));
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->DrawEllipse(2, 2, 32, 32);
-                wxFont bf = GetFont();
-                bf.SetPointSize(14);
-                bf.SetWeight(wxFONTWEIGHT_BOLD);
-                gc->SetFont(bf, *wxWHITE);
-                double tw = 0, th = 0;
-                gc->GetTextExtent(badgeTxt, &tw, &th);
-                gc->DrawText(badgeTxt, (36.0 - tw) / 2.0, (36.0 - th) / 2.0);
-                delete gc;
-            }
-            });
-
-        wxStaticText* lbl = new wxStaticText(panel, wxID_ANY, message);
-        lbl->SetForegroundColour(m_colTextWhite);
-        wxFont msgFont = GetFont();
-        msgFont.SetPointSize(10);
-        lbl->SetFont(msgFont);
-        lbl->Wrap(430);
-
-        contentRow->Add(badge, 0, wxALIGN_TOP | wxRIGHT, 14);
-        contentRow->Add(lbl, 1, wxALIGN_CENTER_VERTICAL);
-
-        wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL);
-        const bool isYesNo = (style & wxYES_NO) != 0;
-        if (isYesNo) {
-            FlatButton* btnYes = CreateStyledButton(panel, wxID_YES,
-                L.isRTL ? wxString::FromUTF8("\xD9\x86\xD8\xB9\xD9\x85") : wxString("Yes"),
-                (style & wxICON_WARNING) ? wxColour(211, 47, 47) : m_colBtnBlue, wxSize(115, 34));
-            FlatButton* btnNo = CreateStyledButton(panel, wxID_NO,
-                L.isRTL ? wxString::FromUTF8("\xD9\x84\xD8\xA7") : wxString("No"),
-                m_colBtnGray, wxSize(115, 34));
-            btnYes->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_YES); });
-            btnNo->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_NO); });
-            btnRow->Add(btnYes, 0, wxRIGHT, 10);
-            btnRow->Add(btnNo, 0);
-        }
-        else {
-            FlatButton* btnOk = CreateStyledButton(panel, wxID_OK,
-                L.isRTL ? wxString::FromUTF8("\xD8\xAD\xD8\xB3\xD9\x86\xD8\xA7\xD9\x8B") : wxString("OK"),
-                m_colBtnBlue, wxSize(120, 34));
-            btnOk->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_OK); });
-            btnRow->Add(btnOk, 0);
-        }
-
-        mainSizer->Add(contentRow, 1, wxEXPAND | wxALL, 20);
-        mainSizer->Add(btnRow, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
-        panel->SetSizer(mainSizer);
-
-        wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
-        dlgSizer->Add(panel, 1, wxEXPAND);
-        dlg.SetSizerAndFit(dlgSizer);
-        dlg.CentreOnParent();
-
-        int res = dlg.ShowModal();
-        if (isYesNo) return (res == wxID_YES) ? wxYES : wxNO;
-        return wxOK;
+        return arkiv::ShowArkivMsgBox(parent ? parent : this, arkiv::ThemePalette::Create(m_isDarkTheme),
+            m_isDarkTheme, m_langs.at(m_langIdx).isRTL, message, caption, style, GetIcon());
     }
 
     void LoadSettings() {
@@ -4119,6 +3533,21 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             });
     }
 
+    void SetMultiCompressSources(const wxArrayString& paths) {
+        if (paths.IsEmpty()) return;
+        if (paths.GetCount() == 1) { SetCompressSource(paths.Item(0)); return; }
+        wxFileName fn(paths.Item(0));
+        int fmt = std::max(0, m_choiceFormat ? m_choiceFormat->GetSelection() : 0);
+        wxString ext = SuffixForFormat(fmt); if (ext.StartsWith(".")) ext.Remove(0, 1);
+        wxString defName = wxFileName(fn.GetPath()).GetFullName().IsEmpty() ? wxString("Archive") : wxFileName(fn.GetPath()).GetFullName();
+        wxString chosen = arkiv::PromptMultiArchiveName(this, arkiv::ThemePalette::Create(m_isDarkTheme), m_isDarkTheme, m_langIdx, defName, ext, GetIcon());
+        if (chosen.IsEmpty()) return;
+        wxString joined;
+        for (size_t i = 0; i < paths.GetCount(); ++i) { if (i > 0) joined += " | "; joined += paths.Item(i); }
+        m_txtCmpSrc->SetValue(joined);
+        m_txtCmpDest->SetValue(fn.GetPathWithSep() + chosen);
+        ForceRepaintInputs();
+    }
     void SetCompressSource(const wxString& path) {
         m_txtCmpSrc->SetValue(path);
         const int fmt = std::max(0, m_choiceFormat ? m_choiceFormat->GetSelection() : 0);
@@ -4129,7 +3558,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
     void OnBrowseSource(wxCommandEvent&) {
         wxFileDialog dlg(this, m_langs[m_langIdx].cmpSrc, "", "", "All files (*.*)|*.*", wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
-        if (dlg.ShowModal() == wxID_OK) { wxArrayString paths; dlg.GetPaths(paths); if (paths.GetCount() == 1) SetCompressSource(paths.Item(0)); else if (paths.GetCount() > 1) { wxString joined; for (size_t i = 0; i < paths.GetCount(); ++i) { if (i > 0) joined += " | "; joined += paths.Item(i); } m_txtCmpSrc->SetValue(joined); wxFileName fn(paths.Item(0)); int fmt = std::max(0, m_choiceFormat->GetSelection()); m_txtCmpDest->SetValue(fn.GetPathWithSep() + "Archive" + SuffixForFormat(fmt)); } }
+        if (dlg.ShowModal() == wxID_OK) { wxArrayString paths; dlg.GetPaths(paths); if (paths.GetCount() == 1) SetCompressSource(paths.Item(0)); else if (paths.GetCount() > 1) { SetMultiCompressSources(paths); } }
         else ForceRepaintInputs();
     }
 
@@ -5459,102 +4888,4 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
     }
 };
 
-class ArkivApp : public wxApp {
-public:
-    virtual bool OnInit() override {
-#ifdef _WIN32
-        HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
-        if (hUser32) {
-            typedef BOOL(WINAPI* SetProcessDpiAwarenessContextFn)(DPI_AWARENESS_CONTEXT);
-            auto setDpiContext = (SetProcessDpiAwarenessContextFn)GetProcAddress(hUser32, "SetProcessDpiAwarenessContext");
-            if (setDpiContext) {
-                setDpiContext((DPI_AWARENESS_CONTEXT)-4);
-            }
-        }
-#endif
-
-        wxInitAllImageHandlers();
-
-#ifdef _WIN32
-        wxConfig cfg("Arkiv");
-        if (cfg.ReadBool("DarkTheme", true)) {
-            HMODULE hUxtheme = LoadLibraryW(L"uxtheme.dll");
-            if (hUxtheme) {
-                typedef int (WINAPI* SetPreferredAppModeFn)(int);
-                auto setPreferredMode = (SetPreferredAppModeFn)GetProcAddress(hUxtheme, MAKEINTRESOURCEA(135));
-                if (setPreferredMode) setPreferredMode(2);
-
-                typedef void (WINAPI* FlushMenuThemesFn)();
-                auto flushThemes = (FlushMenuThemesFn)GetProcAddress(hUxtheme, MAKEINTRESOURCEA(136));
-                if (flushThemes) flushThemes();
-            }
-        }
-#endif
-
-        if (argc >= 3) {
-            const wxString flag = argv.GetArguments().Item(1);
-            const wxString path = argv.GetArguments().Item(2);
-            ArkivQuickJobFrame::Kind kind = ArkivQuickJobFrame::Kind::ExtractHere;
-            bool direct = true;
-            if (flag == "--extract-here") kind = ArkivQuickJobFrame::Kind::ExtractHere;
-            else if (flag == "--extract") kind = ArkivQuickJobFrame::Kind::ExtractTo;
-            else if (flag == "--quick-7z" || flag == "--quick-compress") kind = ArkivQuickJobFrame::Kind::QuickCompress7z;
-            else if (flag == "--quick-zip") kind = ArkivQuickJobFrame::Kind::QuickCompressZip;
-            else direct = false;
-
-            if (direct) {
-                ArkivQuickJobFrame* frame = new ArkivQuickJobFrame(kind, path);
-                frame->Show();
-                return true;
-            }
-        }
-
-        ArkivFrame* frame = new ArkivFrame();
-#ifdef _WIN32
-        HWND hwnd = (HWND)frame->GetHWND();
-        BOOL cloak = TRUE;
-        DwmSetWindowAttribute(hwnd, 13, &cloak, sizeof(cloak));
-        frame->Show();
-        frame->Update();
-        cloak = FALSE;
-        DwmSetWindowAttribute(hwnd, 13, &cloak, sizeof(cloak));
-#else
-        frame->Show();
-#endif
-        return true;
-    }
-};
-
-wxIMPLEMENT_APP(ArkivApp);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+wxFrame* CreateArkivMainFrame() { return new ArkivFrame(); }

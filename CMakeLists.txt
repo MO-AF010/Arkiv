@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+﻿cmake_minimum_required(VERSION 3.21)
 
 if(WIN32)
     project(Arkiv VERSION 1.5.0 LANGUAGES CXX RC)
@@ -48,6 +48,7 @@ endif()
 
 set(ARKIV_SOURCES
     Arkiv.cpp
+    main.cpp
     Arkiv.h
     ArkivFormats.h
     AdaptiveEngine.h
