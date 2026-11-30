@@ -18,8 +18,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            ~\AppData\Loc
-al\vcpkg\archives
+            ~\AppData\Local\vcpkg\archives
             build\vcpkg_installed
           key: vcpkg-x64-static-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
@@ -33,21 +32,7 @@ al\vcpkg\archives
       - name: Build ArkivShell.dll
         shell: pwsh
         run: |
-          cl /nologo /O2 /EHsc /std:c++17 /DUNICODE /D_UNICODE /LD ArkivShell.cpp /Fe:build/ArkivShell.dll /link /
-
-
-
-
-
-
-
-
-
-
-
-
-
-DEF:ArkivShell.def shlwapi.lib shell32.lib ole32.lib advapi32.lib
+          cl /nologo /O2 /EHsc /std:c++17 /DUNICODE /D_UNICODE /LD ArkivShell.cpp /Fe:build/ArkivShell.dll /link /DEF:ArkivShell.def shlwapi.lib shell32.lib ole32.lib advapi32.lib
 
   build-linux:
     name: Linux x64 (GCC)
@@ -57,46 +42,20 @@ DEF:ArkivShell.def shlwapi.lib shell32.lib ole32.lib advapi32.lib
       - name: Install Dependencies
         run: |
           sudo apt-get update
- 
-
-
-
-
-
-
-
-
-
-         sudo apt-get install -y build-essential cmake libwxgtk3.2-dev libzstd-dev 7zip
+          sudo apt-get install -y build-essential cmake libwxgtk3.2-dev libzstd-dev 7zip
       - name: Build Arkiv (Linux)
         run: |
           cmake -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux -j"$(nproc)"
 
- 
-
-
-
-
-
- build-macos:
+  build-macos:
     name: macOS (Clang)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install Dependencies
-
-
-
-
-
         run: brew install cmake wxwidgets zstd sevenzip
       - name: Build Arkiv (macOS)
         run: |
           cmake -B build-macos -DCMAKE_BUILD_TYPE=Release
- 
-
-
-
-
-         cmake --build build-macos -j"$(sysctl -n hw.ncpu)"
+          cmake --build build-macos -j"$(sysctl -n hw.ncpu)"
