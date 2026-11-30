@@ -111,6 +111,19 @@ static void LaunchArkiv(const std::wstring& flag, const std::wstring& path) {
     ShellExecuteW(nullptr, L"open", exe.c_str(), params.c_str(), dir.c_str(), SW_SHOWNORMAL);
 }
 
+static void LaunchArkivMulti(const std::wstring& flag, IShellItemArray* items) {
+    DWORD count = 0;
+    if (!items || FAILED(items->GetCount(&count)) || count == 0) return;
+    const std::wstring dir = GetExeDirectory();
+    const std::wstring exe = dir + L"\\Arkiv.exe";
+    std::wstring params = flag;
+    for (DWORD i = 0; i < count; ++i) {
+        std::wstring p;
+        if (GetItemPath(items, i, p)) params += L" " + QuoteArg(p);
+    }
+    ShellExecuteW(nullptr, L"open", exe.c_str(), params.c_str(), dir.c_str(), SW_SHOWNORMAL);
+}
+
 enum class SubKind { Open, ExtractHere, ExtractTo, Add, QuickCompress7z, QuickCompressZip };
 
 class ArkivSubCommand : public IExplorerCommand {
@@ -322,8 +335,7 @@ public:
             if (m_kind == SubKind::Add) flag = L"--compress";
             else if (m_kind == SubKind::QuickCompress7z) flag = L"--quick-7z";
             else if (m_kind == SubKind::QuickCompressZip) flag = L"--quick-zip";
-            std::wstring path;
-            if (GetItemPath(items, 0, path)) LaunchArkiv(flag, path);
+            LaunchArkivMulti(flag, items);
             break;
         }
         }

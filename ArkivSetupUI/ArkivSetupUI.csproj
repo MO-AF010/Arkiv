@@ -12,6 +12,6 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Resource Include="..\Assets\png\arkiv-256.png" Link="arkiv-256.png" />
-		<EmbeddedResource Include="..\installer\ArkivSetup-1.4.0.exe" Link="ArkivSetupCore.exe" />
+		<EmbeddedResource Include="..\installer\ArkivSetup-1.5.0.exe" Link="ArkivSetupCore.exe" />
 	</ItemGroup>
 </Project>
