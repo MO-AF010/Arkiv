@@ -1,9 +1,9 @@
 ﻿cmake_minimum_required(VERSION 3.21)
 
 if(WIN32)
-    project(Arkiv VERSION 1.5.0 LANGUAGES CXX RC)
+    project(Arkiv VERSION 1.5.2 LANGUAGES CXX RC)
 else()
-    project(Arkiv VERSION 1.5.0 LANGUAGES CXX)
+    project(Arkiv VERSION 1.5.2 LANGUAGES CXX)
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -50,6 +50,10 @@ set(ARKIV_SOURCES
     Arkiv.cpp
     main.cpp
     Arkiv.h
+    ArkivTheme.h
+    ArkivControls.h
+    ArkivDialogs.h
+    ArkivQuickJob.h
     ArkivFormats.h
     AdaptiveEngine.h
     ZstdEngine.h

@@ -1,11 +1,53 @@
-name: Arkiv CI (Cross-Platform) on:   push:     branches: [ "main" ]   pull_request:     branches: [ "main" ] jobs:   build-windows:     name: Windows x64 (MSVC)     runs-on: windows-latest     steps:       - uses: actions/checkout@v4       - uses: ilammy/msvc-dev-cmd@v1         with:           arch: x64       - uses: actions/cache@v4         with:           path: |             ~\AppData\Local\vcpkg\archives             build\vcpkg_installed           key: vcpkg-x64-static-${{ hashFiles('vcpkg.json') }}           restore-keys: |             vcpkg-x64-static-       - name: Build Arkiv.exe         shell: pwsh         run: |           $tc = "$env:VCPKG_ROOT/scripts/buildsystems/vcp
+﻿name: Arkiv CI (Cross-Platform)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-windows:
+    name: Windows x64 (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\vcpkg\archives
+            build\vcpkg_installed
+          key: vcpkg-x64-static-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-x64-static-
+      - name: Build Arkiv.exe
+        shell: pwsh
+        run: |
+          $tc = "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$tc" -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          cmake --build build
 
 
 
 
 
 
-kg.cmake"           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$tc" -DVCPKG_TARGET_TRIPLET=x64-windows-static           cmake --build build --config Release       - name: Build ArkivShell.dll         shell: pwsh         run: |           cl /nologo /O2 /EHsc /std:c++17 /DUNICODE /D_UNICODE /LD ArkivShell.cpp /Fe:build/ArkivShell.dll /link /DEF:ArkivShell.def shlwapi.lib shell32.lib ole32.lib advapi32.lib   build-linux:     name: Linux x64 (GCC) 
+
+
+
+
+ --config Release
+      - name: Build ArkivShell.dll
+        shell: pwsh
+        run: |
+          cl /nologo /O2 /EHsc /std:c++17 /DUNICODE /D_UNICODE /LD ArkivShell.cpp /Fe:build/ArkivShell.dll /link /DEF:ArkivShell.def shlwapi.lib shell32.lib ole32.lib advapi32.lib
+
+  build-linux:
+    name: Linux x64 (GCC)
+    runs-on: ubuntu-latest
 
 
 
@@ -14,22 +56,47 @@ kg.cmake"           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_T
 
 
 
-    runs-on: ubuntu-latest     steps:       - uses: actions/checkout@v4       - name: Install Dependencies         run: |           sudo apt-get update           sudo apt-get install -y build-essential cmake libwxgtk3.2-dev libzstd-dev 7zip  
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libwxgtk3.2-dev libzstd-dev 7zip
+      - name: Build Arkiv (Linux)
 
 
 
 
 
 
-     - name: Build Arkiv (Linux)         run: |           cmake -B build-linux -DCMAKE_BUILD_TYPE=Release           cmake --build build-linux -j"$(nproc)"   build-macos:     name: macOS (Clang) 
+
+        run: |
+          cmake -B build-linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux -j"$(nproc)"
+
+  build-macos:
 
 
 
 
 
-    runs-on: macos-latest     steps:       - uses: actions/checkout@v4       - name: Install Dependencies         run: brew install cmake wxwidgets zstd sevenzip 
+    name: macOS (Clang)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Dependencies
 
 
 
 
-      - name: Build Arkiv (macOS)         run: |           cmake -B build-macos -DCMAKE_BUILD_TYPE=Release           cmake --build build-macos -j"$(sysctl -n hw.ncpu)"
+
+        run: brew install cmake wxwidgets zstd sevenzip
+      - name: Build Arkiv (macOS)
+        run: |
+          cmake -B build-macos -DCMAKE_BUILD_TYPE=Release
+
+
+
+
+          cmake --build build-macos -j"$(sysctl -n hw.ncpu)"
