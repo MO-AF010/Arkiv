@@ -1,4 +1,4 @@
-﻿; ============================================================
+; ============================================================
 ;  Arkiv installer (Inno Setup 6.3 or newer)  -  port of Arkiva.iss for the C++/CMake build.
 ;  Put this file in the project folder (next to CMakeLists.txt).
 ;  Before compiling:
@@ -7,7 +7,7 @@
 ; ============================================================
 
 #define AppName "Arkiv"
-#define AppVersion "1.5.0"
+#define AppVersion "1.5.2"
 #define AppPublisher "Arkiv"
 #define AppExe "Arkiv.exe"
 #define BuildDir "out\build\x64-release"
@@ -34,7 +34,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ChangesAssociations=yes
-CloseApplications=yes
+CloseApplications=force
 RestartApplications=no
 
 
@@ -286,6 +286,8 @@ begin
       RegisterContextMenu;
     if WizardIsTaskSelected('assoc') then
       RegisterAssociations;
+    if Pos('/RESTARTAPP', UpperCase(GetCmdTail)) > 0 then
+      ShellExec('', ExpandConstant('{app}\Arkiv.exe'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
   end;
 end;
 

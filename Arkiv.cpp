@@ -2255,7 +2255,11 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                     if (ok && wxFileExists(setupPath)) {
                         lblMsg->SetLabel(Tr("جاري تشغيل المثبّت لتحديث Arkiv...", "Launching installer to update Arkiv..."));
                         panel->Layout();
-                        ShellExecuteW(nullptr, L"open", setupPath.wc_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                        lblMsg->SetLabel(Tr(wxString::FromUTF8("\xD8\xAC\xD8\xA7\xD8\xB1\xD9\x8A \xD8\xA7\xD9\x84\xD8\xAA\xD8\xAB\xD8\xA8\xD9\x8A\xD8\xAA \xD8\xA8\xD8\xB5\xD9\x85\xD8\xAA... \xD8\xB3\xD9\x8A\xD8\xB9\xD8\xA7\xD8\xAF \xD8\xAA\xD8\xB4\xD8\xBA\xD9\x8A\xD9\x84 Arkiv \xD8\xAA\xD9\x84\xD9\x82\xD8\xA7\xD8\xA6\xD9\x8A\xD8\xA7\xD9\x8B."), "Installing update silently... Arkiv will restart automatically."));
+                        panel->Layout();
+                        wxYield();
+                        ShellExecuteW(nullptr, L"open", setupPath.wc_str(), L"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RESTARTAPP", nullptr, SW_HIDE);
+                        wxMilliSleep(600);
                         dlg.EndModal(wxID_OK);
                         Close();
                     }
