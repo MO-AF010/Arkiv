@@ -2389,7 +2389,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         auto makeLink = [&](const wxString& text, const wxString& url) {
             wxStaticText* lnk = new wxStaticText(panel, wxID_ANY, text);
             lnk->SetForegroundColour(m_isDarkTheme ? wxColour(96, 165, 250) : wxColour(24, 105, 230));
-            wxFont lf = lnk->GetFont(); lf.SetPointSize(9); lf.SetUnderlined(true); lnk->SetFont(lf);
+            wxFont lf = lnk->GetFont(); lf.SetPointSize(9); lf.SetUnderlined(false); lnk->SetFont(lf); lnk->Bind(wxEVT_ENTER_WINDOW, [lnk](wxMouseEvent&) { wxFont f = lnk->GetFont(); f.SetUnderlined(true); lnk->SetFont(f); lnk->Refresh(); }); lnk->Bind(wxEVT_LEAVE_WINDOW, [lnk](wxMouseEvent&) { wxFont f = lnk->GetFont(); f.SetUnderlined(false); lnk->SetFont(f); lnk->Refresh(); });
             lnk->SetCursor(wxCursor(wxCURSOR_HAND));
             lnk->Bind(wxEVT_LEFT_UP, [url](wxMouseEvent&) { wxLaunchDefaultBrowser(url); });
             return lnk;
