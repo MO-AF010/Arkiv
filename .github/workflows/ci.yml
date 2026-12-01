@@ -11,7 +11,7 @@ jobs:
     name: Windows x64 (MSVC)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -38,7 +38,7 @@ jobs:
     name: Linux x64 (GCC)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Dependencies
         run: |
           sudo apt-get update
@@ -52,7 +52,7 @@ jobs:
     name: macOS (Clang)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Dependencies
         run: brew install cmake wxwidgets zstd sevenzip
       - name: Build Arkiv (macOS)
