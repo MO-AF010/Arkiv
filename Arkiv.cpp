@@ -1,4 +1,4 @@
-﻿#include "Arkiv.h"
+#include "Arkiv.h"
 #include <wx/wx.h>
 #include <wx/simplebook.h>
 #include <wx/splitter.h>
@@ -2065,7 +2065,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.5.0";
+        const wxString currentVer = "1.5.2";
         wxDialog dlg(this, wxID_ANY, Tr("‫تحديث Arkiv‬", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2319,7 +2319,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         const LangPack& L = m_langs[m_langIdx];
         wxDialog dlg(this, wxID_ANY,
             L.isRTL ? wxString::FromUTF8("‫حول برنامج Arkiv‬") : wxString("About Arkiv"),
-            wxDefaultPosition, wxSize(470, 355), wxDEFAULT_DIALOG_STYLE);
+            wxDefaultPosition, wxSize(540, 355), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
         dlg.SetBackgroundColour(m_colBgDark);
 
@@ -2363,7 +2363,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.5.0") : wxString("Version: 1.5.0"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.5.2") : wxString("Version: 1.5.2"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();
@@ -2391,6 +2391,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             return lnk;
         };
                         wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
+        linksRow->Add(makeLink(Tr("الموقع الرسمي", "Website"), "https://mo-af010.github.io/Arkiv/"), 0, wxRIGHT, 14);
         linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com/MO-AF010/Arkiv"), 0, wxRIGHT, 14);
         linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com/MO-AF010/Arkiv/releases"), 0, wxRIGHT, 14);
         linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com/MO-AF010/Arkiv/blob/main/SECURITY.md"), 0, wxRIGHT, 14);
