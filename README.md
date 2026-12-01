@@ -2,10 +2,10 @@
   <img src="Assets/png/arkiv-256.png" alt="Arkiv Logo" width="110" height="110" />
   <h1>Arkiv</h1>
   <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes &amp; Multi-Layer Security Shield</strong></p>
-  <p><kbd>Release v1.5.1</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.5.2</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
   <p>
     <a href="https://github.com"><img src="https://shields.io" alt="Arkiv CI" /></a>
-    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>Latest Release: v1.5.1</kbd></a>
+    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>Latest Release: v1.5.2</kbd></a>
   </p>
   <p>
     <a href="https://github.com"><strong>Download Latest Installer</strong></a> •
