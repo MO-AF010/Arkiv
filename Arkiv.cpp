@@ -2323,7 +2323,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         const LangPack& L = m_langs[m_langIdx];
         wxDialog dlg(this, wxID_ANY,
             L.isRTL ? wxString::FromUTF8("‫حول برنامج Arkiv‬") : wxString("About Arkiv"),
-            wxDefaultPosition, wxSize(610, 355), wxDEFAULT_DIALOG_STYLE);
+            wxDefaultPosition, wxSize(580, 360), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
         dlg.SetBackgroundColour(m_colBgDark);
 
@@ -2395,10 +2395,10 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             return lnk;
         };
                         wxBoxSizer* linksRow = new wxBoxSizer(wxHORIZONTAL);
-        linksRow->Add(makeLink(Tr("الموقع الرسمي", "Website"), "https://mo-af010.github.io/Arkiv/"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com/MO-AF010/Arkiv"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com/MO-AF010/Arkiv/releases"), 0, wxRIGHT, 14);
-        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com/MO-AF010/Arkiv/blob/main/SECURITY.md"), 0, wxRIGHT, 14);
+        linksRow->Add(makeLink(Tr("الموقع الرسمي", "Website"), "https://mo-af010.github.io/Arkiv/"), 0, wxRIGHT, 10);
+        linksRow->Add(makeLink(Tr("المستودع البرمجي", "Source code"), "https://github.com/MO-AF010/Arkiv"), 0, wxRIGHT, 10);
+        linksRow->Add(makeLink(Tr("الإصدارات", "Releases"), "https://github.com/MO-AF010/Arkiv/releases"), 0, wxRIGHT, 10);
+        linksRow->Add(makeLink(Tr("سياسة الأمان", "Security"), "https://github.com/MO-AF010/Arkiv/blob/main/SECURITY.md"), 0, wxRIGHT, 10);
         linksRow->Add(makeLink(Tr("الإبلاغ عن مشكلة", "Report issue"), "https://github.com/MO-AF010/Arkiv/issues"), 0);
 
         // Developer Credit
@@ -2421,7 +2421,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         sizer->Add(lblTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 12);
         sizer->Add(lblDesc, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
         sizer->Add(verRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
-        sizer->Add(linksRow, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        sizer->Add(linksRow, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 14);
         sizer->Add(lblDev, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 18);
         sizer->Add(btnClose, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 16);
 
