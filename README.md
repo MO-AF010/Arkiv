@@ -4,7 +4,7 @@
   <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes &amp; Multi-Layer Security Shield</strong></p>
   <p><kbd>Release v1.5.2</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
   <p>
-    <a href="https://github.com"><img src="https://shields.io" alt="Arkiv CI" /></a>
+    <a href="https://github.com"><img src="https://github.com/MO-AF010/Arkiv/actions/workflows/ci.yml/badge.svg" alt="Arkiv CI" /></a>
     <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>Latest Release: v1.5.2</kbd></a>
   </p>
   <p>
