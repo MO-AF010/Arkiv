@@ -2,7 +2,7 @@
 set -e
 
 APP_NAME="arkiv"
-VERSION="1.5.2"
+VERSION="1.5.3"
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 PKG_DIR="installer/${APP_NAME}_${VERSION}_${ARCH}"
 PORTABLE_DIR="installer/Arkiv-${VERSION}-Linux-${ARCH}-Portable"
