@@ -1,1 +1,201 @@
-<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Arkiv — Native Archive Manager</title><link rel="icon" type="image/png" href="arkiv-256.png"/><style>:root{--bg:#0b0f19;--card:rgba(255,255,255,.04);--border:rgba(255,255,255,.1);--text:#f1f5f9;--muted:#94a3b8;--accent:#3b82f6;--green:#10b981}*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}body{background:radial-gradient(circle at top,#162038 0%,var(--bg) 55%);color:var(--text);line-height:1.6;min-height:100vh}.container{max-width:1060px;margin:0 auto;padding:24px 20px 64px}nav{display:flex;justify-content:space-between;align-items:center;padding:12px 0 40px}.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.25rem;text-decoration:none;color:var(--text)}.brand img{width:38px;height:38px;border-radius:9px}.nav-actions{display:flex;gap:12px;align-items:center}.btn-ghost{background:var(--card);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;text-decoration:none;font-size:.9rem}.btn-ghost:hover{border-color:var(--accent)}.hero{text-align:center;padding:24px 0 48px}.hero img{width:104px;height:104px;margin-bottom:18px;filter:drop-shadow(0 12px 24px rgba(59,130,246,.28))}.badge{display:inline-block;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.35);color:#93c5fd;padding:4px 14px;border-radius:999px;font-size:.85rem;margin-bottom:16px}h1{font-size:clamp(2rem,4.5vw,3.1rem);font-weight:800;margin-bottom:14px}.subtitle{max-width:680px;margin:0 auto 30px;color:var(--muted);font-size:1.1rem}.cta-group{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-bottom:14px}.btn-primary{background:var(--accent);color:#fff;padding:13px 26px;border-radius:10px;font-weight:600;text-decoration:none;box-shadow:0 8px 20px rgba(37,99,235,.35)}.btn-primary:hover{background:#2563eb}.release-meta{font-size:.85rem;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px;margin-top:44px}.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px}.card h3{font-size:1.05rem;margin-bottom:8px;color:#fff}.card p{font-size:.92rem;color:var(--muted)}.downloads-box{margin-top:48px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:26px}.downloads-box h2{font-size:1.3rem;margin-bottom:16px}.asset-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}.asset-item{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:10px;text-decoration:none;color:var(--text)}.asset-item:hover{border-color:var(--green)}.asset-size{font-size:.82rem;color:var(--muted)}footer{text-align:center;margin-top:56px;color:var(--muted);font-size:.88rem}footer a{color:#93c5fd;text-decoration:none}</style></head><body><div class="container"><nav><a class="brand" href="#"><img src="arkiv-256.png" alt="Arkiv"/><span>Arkiv</span></a><div class="nav-actions"><a class="btn-ghost" href="https://github.com/MO-AF010/Arkiv" target="_blank">GitHub</a><button class="btn-ghost" id="langBtn" onclick="toggleLang()">العربية</button></div></nav><section class="hero"><img src="arkiv-256.png" alt="Arkiv Logo"/><div class="badge" id="badgeText">Native C++17 • Open Source • Zero Ads</div><h1 id="heroTitle">Ultra-Fast, Crash-Safe Archive Manager</h1><p class="subtitle" id="heroSub">Engineered in native C++17 and powered by 7-Zip-zstd. Built with atomic file writes, multi-layer security defenses, and native Arabic RTL support across Windows, Linux, and macOS.</p><div class="cta-group"><a class="btn-primary" id="primaryDownload" href="https://github.com/MO-AF010/Arkiv/releases/latest">Download for Windows (x64)</a><a class="btn-ghost" href="https://github.com/MO-AF010/Arkiv/releases" target="_blank" id="allReleasesBtn">All Releases</a></div><div class="release-meta" id="releaseMeta">Latest Official Release: v1.5.2</div></section><section class="grid"><div class="card"><h3 id="f1t">Atomic Crash-Safe Writes</h3><p id="f1d">Stages archives safely via temporary files and verifies 100% integrity before replacing target files.</p></div><div class="card"><h3 id="f2t">ArkivGuard Security Shield</h3><p id="f2d">Propagates Windows SmartScreen Mark-of-the-Web (MotW) and blocks Zip-Slip &amp; Zip-Bomb exploits.</p></div><div class="card"><h3 id="f3t">Zstd Turbo Compression</h3><p id="f3d">High-speed Zstandard, 7z, ZIP, TAR, and ISO handling with near-zero idle memory footprint.</p></div><div class="card"><h3 id="f4t">14 Languages &amp; Native RTL</h3><p id="f4d">Full dark/light theme sync and native right-to-left interface crafted for Arabic and global users.</p></div></section><section class="downloads-box"><h2 id="dlTitle">Direct Downloads (Windows, Linux &amp; macOS)</h2><div class="asset-list" id="assetList"></div></section><footer><p>Open-Source under MIT License • <a href="https://github.com/MO-AF010/Arkiv">MO-AF010/Arkiv</a></p></footer></div><script>let isAr=false;const copy={en:{dir:"ltr",btn:"العربية",badge:"Native C++17 • Open Source • Zero Ads",title:"Ultra-Fast, Crash-Safe Archive Manager",sub:"Engineered in native C++17 and powered by 7-Zip-zstd. Built with atomic file writes, multi-layer security defenses, and native Arabic RTL support across Windows, Linux, and macOS.",dlWin:"Download for Windows (x64)",allRel:"All Releases",dlTitle:"Direct Downloads (Windows, Linux & macOS)",f1t:"Atomic Crash-Safe Writes",f1d:"Stages archives safely via temporary files and verifies 100% integrity before replacing target files.",f2t:"ArkivGuard Security Shield",f2d:"Propagates Windows SmartScreen Mark-of-the-Web (MotW) and blocks Zip-Slip & Zip-Bomb exploits.",f3t:"Zstd Turbo Compression",f3d:"High-speed Zstandard, 7z, ZIP, TAR, and ISO handling with near-zero idle memory footprint.",f4t:"14 Languages & Native RTL",f4d:"Full dark/light theme sync and native right-to-left interface crafted for Arabic and global users."},ar:{dir:"rtl",btn:"English",badge:"لغة C++17 أصلية • مفتوح المصدر • بدون إعلانات",title:"مدير أرشيف فائق السرعة ومؤمّن ضد التلف",sub:"مبني بلغة C++17 الأصلية ومحرك 7-Zip-zstd مع كتابة ذرية تحمي ملفاتك من التلف، ودرع حماية متعدد الطبقات، ودعم عربي أصيل على Windows و Linux و macOS.",dlWin:"تحميل لنظام ويندوز (x64)",allRel:"جميع الإصدارات",dlTitle:"التحميل المباشر (Windows و Linux و macOS)",f1t:"كتابة ذرية ضد التلف",f1d:"ينشئ الأرشيف بأمان ويفحص سلامته بنسبة 100% قبل الاعتماد النهائي لمنع فقدان البيانات.",f2t:"درع الحماية ArkivGuard",f2d:"ينقل علامة أمان الإنترنت (MotW) ويصد هجمات Zip-Slip و Zip-Bomb تلقائياً.",f3t:"ضغط فائق بتقنية Zstd",f3d:"سرعة عالية في ضغط وفك ملفات Zstd و 7z و ZIP و RAR و ISO بأقل استهلاك للذاكرة.",f4t:"14 لغة ودعم عربي RTL أصيل",f4d:"توافق تلقائي مع الوضع الداكن والفاتح وواجهة عربية متكاملة من اليمين إلى اليسار."}};function toggleLang(){isAr=!isAr;const t=isAr?copy.ar:copy.en;document.documentElement.dir=t.dir;document.documentElement.lang=isAr?"ar":"en";document.getElementById("langBtn").textContent=t.btn;document.getElementById("badgeText").textContent=t.badge;document.getElementById("heroTitle").textContent=t.title;document.getElementById("heroSub").textContent=t.sub;document.getElementById("primaryDownload").textContent=t.dlWin;document.getElementById("allReleasesBtn").textContent=t.allRel;document.getElementById("dlTitle").textContent=t.dlTitle;for(let i=1;i<=4;i++){document.getElementById("f"+i+"t").textContent=t["f"+i+"t"];document.getElementById("f"+i+"d").textContent=t["f"+i+"d"]}}fetch("https://://github.comMO-AF010/Arkiv/releases/latest").then(r=>r.json()).then(rel=>{if(!rel||!rel.tag_name)return;document.getElementById("releaseMeta").textContent="Latest Official Release: "+rel.tag_name;const list=document.getElementById("assetList");(rel.assets||[]).forEach(a=>{const mb=(a.size/(1024*1024)).toFixed(2)+" MB";if(a.name.endsWith(".exe"))document.getElementById("primaryDownload").href=a.browser_download_url;const el=document.createElement("a");el.className="asset-item";el.href=a.browser_download_url;el.innerHTML="<span>"+a.name+"</span><span class=\"asset-size\">"+mb+"</span>";list.appendChild(el)})});</script></body></html>
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arkiv — Next-Gen Native Archive Manager</title>
+  <link rel="icon" type="image/png" href="arkiv-256.png" />
+  <style>
+    :root{--bg:#060913;--surface:#0d1324;--card:rgba(255,255,255,.03);--border:rgba(255,255,255,.1);--text:#f8fafc;--muted:#94a3b8;--accent:#3b82f6;--accent2:#6366f1;--green:#10b981}
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+    html{scroll-behavior:smooth}
+    body{background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(59,130,246,.24),transparent),var(--bg);color:var(--text);line-height:1.6}
+    .container{max-width:1120px;margin:0 auto;padding:0 22px}
+    header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);background:rgba(6,9,19,.8);border-bo
+
+ttom:1px solid var(--border)}
+    .nav{display:flex;justify-content:space-between;align-items:center;height:66px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;color:#fff;text-decoration:none}
+    .brand img{width:34px;height:34px;border-radius:8px}
+    .links{display:flex;gap:22px;align-items:center}
+    .links a{color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:600}
+    .links a:hover{color:#fff}
+    .btn-g{background:var(--
+
+
+
+
+
+
+card);border:1px solid var(--border);color:#fff;padding:7px 14px;border-radius:8px;cursor:pointer;text-decoration:none;font-size:.86rem;font-weight:600}
+    .btn-g:hover{border-color:var(--accent)}
+    .hero{text-align:center;padding:64px 0 36px}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.35);color:#93c5fd;padding:5px 15px;border-radius:999px;font-size:.84rem;font-weight:600;margin-bottom:20px}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+    h1{font-size:clamp(2.2rem,4.8vw,3.6rem);font-weight:900;letter-spacing:-.03em;line-height:1.15;background:linear-gradient(180deg,#fff 30%,#94a3b8 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;max-width:840px;margin:0 auto 18px}
+    .sub{max-width:680px;margin:0 auto 30px;color:var(--muted);font-size:1.1rem}
+    .cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-bottom:12px}
+    .btn-p{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;padding:13px 28px;border-radius:11px;font-weight:700;text-decoration:none;box-shadow:0 10px 28px rgba(59,130,246,.4)}
+    .win{margin:44px auto 0;max-width:920px;background:#0b1020;border:1px solid rgba(255,255,255,.15);border-radius:16px;box-shadow:0 28px 70px rgba(0,0,0,.75);overflow:hidden;text-align:start}
+    .wbar{background:#0f162b;padding:11px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);font-size:.88rem;font-weight:700}
+    .wtabs{display:flex;gap:6px;padding:9px 16px;background:#090e1c;border-bottom:1px solid var(--border);flex-wrap:wrap}
+    .wtab{padding:5px 13px;border-radius:7px;font-size:.82rem;font-weight:600;color:var(--muted)}
+    .wtab.on{background:rgba(59,130,246,.2);color:#60a5fa;border:1px solid rgba(59,130,246,.35)}
+    .wbody{padding:16px}
+    .wtop{
+
+display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border);font-size:.83rem}
+    .stag{background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.35);color:#34d399;padding:3px 10px;border-radius:6px;font-weight:600}
+    .frow{display:grid;grid-template-columns:2fr 1fr 1fr;padding:9px 10px;font-size:.85rem;color:var(--muted);border-bottom:1px solid rgba(255,255,255,.04)}
+ 
+
+
+   .frow.h{font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.03)}
+    .frow span:first-child{color:#f1f5f9}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:48px 0;padding:24px;background:var(--card);border:1px solid var(--border);border-radius:16px;text-align:center}
+ 
+
+
+   .snum{font-size:1.9rem;font-weight:900;color:#fff}
+    .slbl{font-size:.86rem;color:var(--muted)}
+    section.blk{padding:48px 0}
+ 
+
+
+   .sh{text-align:center;max-width:650px;margin:0 auto 36px}
+    .sh h2{font-size:clamp(1.6rem,3vw,2.2rem);font-weight:800;margin-bottom:8px}
+ 
+
+   .sh p{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px}
+ 
+
+   .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px}
+    .card h3{font-size:1.05rem;margin-bottom:7px;color:#fff}
+ 
+
+   .card p{font-size:.9rem;color:var(--muted)}
+    .twrap{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:14px}
+ 
+
+   table{width:100%;border-collapse:collapse;text-align:start;font-size:.92rem}
+    th,td{padding:13px 18px;border-bottom:1px solid var(--border)}
+ 
+
+   th{background:rgba(255,255,255,.03);color:#fff}
+    td.hi{color:#34d399;font-weight:700}
+ 
+
+   .dlcard{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+    .dlos{font-size:.78rem;text-transform:u
+ppercase;color:#60a5fa;font-weight:700}
+    .dlbtn{display:block;text-align:center;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.4);color:#93c5fd;padding:10px;border-radi
+us:9px;text-decoration:none;font-weight:700}
+    .dlbtn:hover{background:var(--accent);color:#fff}
+
+    footer{border-top:1px solid var(--border);padding:32px 0;margin-top:44px;text-align:c
+enter;color:var(--muted);font-size:.88rem}
+ 
+   footer a{color:#93c5fd;text-decoration:none}
+ 
+ </style>
+</head>
+<body>
+<header><div class="container nav">
+<a class="brand" href="#"><img src="arkiv-256.png" alt="Arkiv"/><span>Arkiv</span></a>
+<div class="links"><a href="#features" id="navFeat">Features</a><a href="#compare" id="navComp">Comparison</a><a href="#downloads" id="navDl">Downloads</a></div>
+<div style="display:flex;gap:8px"><a class="btn-g" href="
+https://github.com/MO-AF010/Arkiv
+" target="_blank">GitHub</a><button class="btn-g" id="langBtn" onclick="toggleLang()">العربية</button></div>
+</div></header>
+<main class="container"><section class="hero">
+<div class="pill"><span class="dot"></span><span id="pill">v1.5.2 Official • Native C++17 • Zero Ads</span></div>
+<h1 id="title">The Modern, Crash-Safe Archive Manager</h1>
+<p class="sub" id="sub">Built from the ground up in native C++17 and powered by 7-Zip-zstd. Experience instant startup, atomic file integrity, multi-layer exploit protection, and native Arabic RTL across Windows, Linux, and macOS.</p>
+<div class="cta"><a class="btn-p" id="heroBtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases/download/v1.5.2/ArkivSetup.exe">Download for Windows (x64)</a><a class="btn-g" style="padding:13px 22px" href="#downloads" id="secBtn">Linux &amp; macOS Packages</a></div>
+<div class="win"><div class="wbar"><span>Arkiv v1.5.2 — Workspace_Backup.7z</span><span style="color:#34d399">● Ready</span></div>
+<div class="wtabs"><div class="wtab on" id="t1">Extract</div><div class="wtab" id="t2">Compress</div><div class="wtab" id="t3">Preview</div><div class="wtab" id="t4">Hash Verifier</div><div class="wtab" id="t5">Settings</div></div>
+
+
+<div class="wbody"><div class="wtop"><span>Archive: Release_Bundle_v1.5.2.7z (Zstd Ultra • 142.8 MB)</span><span class="stag" id="shield">ArkivGuard: Verified Safe (MotW + Zip-Slip Clean)</span></div>
+<div class="frow h"><span>Name</span><span>Compressed</span><span>Integrity</span></div>
+<div class="frow"><span>EngineCore/AdaptiveEngine.cpp</span><span>48.2 KB</span><span>SHA-256 OK</span></div>
+<div class=
+
+
+"frow"><span>Assets/Localization_14_Langs.pak</span><span>310.4 KB</span><span>SHA-256 OK</span></div>
+<div class="frow"><span>Recovery/ParityBlock.arkrec</span><span>12.0 KB</span><span>Parity Ready</span></div>
+</div></div></section>
+
+
+
+<div class="stats"><div><div class="snum">~0 MB</div><div class="slbl" id="s1">Idle Background Memory</div></div><div><div class="snum">14</div><div class="slbl" id="s2">Languages + Native RTL</div></div><div><div class="snum">3 OS</div><div class="slbl" id="s3">Windows, Linux &amp; macOS</div></div><div><div class="snum">100%</div><div class="slbl" id="s4">Post-Write Audit</div></div></div>
+<section class="blk" id="features"><div class="sh"><h2 id="fHead">Engineered for Speed, Safety &amp; Precision</h2><p id="fSub">Every operation in Arkiv protects your data against crashes, corruption, and malicious archi
+ves.</p></div>
+<div class="grid">
+<div class="c
+
+ard"><h3 id="fc1t">ArkivGuard Security Shield</h3><p id="fc1d">Propagates Windows SmartScreen Mark-of-the-Web (MotW) and blocks Zip-Slip and Zip-Bomb exploits.</p></div>
+<div class="card"><h3 id="fc2t">Atomic Crash-Safe Writes</h3><p id="fc2d">Writes to isolated .arkiv.tmp staging files and audits 100% integrity before replacing target files.</p></div>
+
+
+<div class="card"><h3 id="fc3t">Zstd &amp; 7-Zip-zstd Engine</h3><p id="fc3d">Blazing-fast multi-threaded compression for Zstd, 7z, ZIP, RAR, TAR, WIM, and ISO formats.</p></div>
+<div class="card"><h3 id="fc4t">Smart Archive Repair (.arkrec)</h3><p id="fc4d">Generates parity recovery records and salvages read
+able files even from damaged archives.</p></div>
+<div class="card"><h3 id="fc5t">Secure Wipe &amp; RAM Zeroing</h3><p id="fc5d">Wipes passwords from RAM via SecureZeroMemory and securely overwrites temporary 
+files.</p></div>
+<div class="card"><h3 id="fc6t">14 Languages &amp; Native RTL</h3><p id="fc6d">Mirrored Arabic RTL layout, Windows 11 Explorer context menu, and Da
+rk/Light theme sync.</p></div>
+</div></section>
+<section class="blk" id="compare"><div class="sh"><h2 id="cHead">How Arkiv Compares</h2><p id="cSub">Modern security and cross-platform performance without ads or legacy bloat.</p></div>
+<div class="twrap"><table><thead><tr><th id="th1">Capability</th><th>Arkiv</th><th>WinRAR</th><th>7-Zip</th></tr></thead><tbody>
+<tr><td>License &amp; Ads</td><td class="hi">100% Free &amp; Open-Source</td><td>Paid / Nag Screen</td><td>Free</td></tr>
+<tr><td>Cross-Platform GUI</td><td class="hi">Windows, Linux, macOS</td><td>Windows Only</td><td>Windows / CLI</td></tr>
+<tr><td>Atomic Crash-Safe Writes</td><td class="hi">Built-in (.arkiv.tmp)</td><td>No</td><td>No</td></tr>
+<tr><td>MotW + Zip-Slip + Zip-Bomb Shield</td><td class="hi">Full Multi-Layer</td><td>Partial</td><td>No</td></tr>
+<tr><td>Zstd Compression</td><td class="hi">Native Built-in</td><td>No</td><td>Fork Only</td></tr>
+</tbody></table></div></section>
+<section class="blk" id="downloads"><div class="sh"><h2 id="dHead">Download Arkiv v1.5.2</h2><p id="dSub">Official SHA-256 verified packages for desktop operating systems.</p></div>
+<div class="grid">
+<div class="dlcard"><div><div class="dlos">Windows 10 / 11 (x64)</div><h3>ArkivSetup.exe</h3><p style="font-size:.85rem;color:var(--muted)">Official Installer + Windows 11 Menu (6.26 MB)</p></div><a class="dlbtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases/download/v1.5.2/ArkivSetup.exe">Download Installer (.exe)</a></div>
+<div class="dlcard"><div><div class="dlos">Linux (Debian / Ubuntu)</div><h3>arkiv_1.5.2_amd64.deb</h3><p style="font-size:.85rem;color:var(--muted)">System Package + Desktop Entry (1.33 MB)</p></div><a class="dlbtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases/download/v1.5.2/arkiv_1.5.2_amd64.deb">Download Package (.deb)</a></div>
+<div class="dlcard"><div><div class="dlos">Linux (Portable x64)</div><h3>Arkiv-1.5.2-Linux-amd64-Portable.tar.gz</h3><p style="font-size:.85rem;color:var(--muted)">Standalone Archive — No Install (1.49 MB)</p></div><a class="dlbtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases/download/v1.5.2/Arkiv-1.5.2-Linux-amd64-Portable.tar.
+gz">Download Portable (.tar.gz)</a></div>
+<div class="dlcard"><div><div class="dlos">macOS (Disk Image)</div><h3>Arkiv-1.5.2.dmg</h3><p style="font-size:.85rem;color:var(--muted)">Drag-and-Drop macOS App Bundle (3.81 MB)</p></div><a class="dlbtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases/download/v1.5.2/Arkiv-1.5.2.dmg">Download macOS (.dmg)</a></div>
+<div class="dlcard"><div><div class="dlos">macOS (Portable App)</div><h3>Arkiv-1.5.2-m
+
+acOS-Portable.zip</h3><p style="font-size:.85rem;color:var(--muted)">Standalone Arkiv.app Bundle (3.42 MB)</p></div><a class="dlbtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases/download/v1.5.2/Arkiv-1.5.2-macOS-Portable.zip">Download Portable (.zip)</a></div>
+<div class="dlcard"><div><div class="dlos">Releases &amp; Checksums</div><h3>GitHub Releases &amp; SHA-256</h3><p style="font-size:.85rem;color:var(--muted)">Attestations, release notes &amp; source code</p></div><a class="dlbtn" href="
+https://github.com/MO-AF010/Arkiv
+/releases" target="_blank">View All Releases</a></div>
+
+
+</div></section></main>
+<footer><div class="container"><p>Arkiv — Open-Source Cross-Platform Archive Manager • <a href="
+https://github.com/MO-AF010/Arkiv
+">GitHub Repository</a> • <a href="
+https://github.com/MO-AF010/Arkiv
+/blob/main/SECURITY.md">Security Policy</a></p></div></footer>
+
+
+<script>
+let isAr=false;
+
+
+const d={en:{dir:"ltr",btn:"العربية",navFeat:"Features",navComp:"Comparison",navDl:"Downloads",pill:"v1.5.2 Official • Native C++17 • Zero Ads",title:"The Modern, Crash-Safe Archive Manager",sub:"Built from the ground up in native C++17 and powered by 7-Zip-zstd. Experience instant startup, atomic file integrity, multi-layer exploit protection, and native Arabic RTL across Windows, Linux, and macOS.",heroBtn:"Download for Windows (x64)",secBtn:"Linux & macOS Packages",t1:"Extract",t2:"Compress",t3:"Preview",t4:"Hash Verifier",t5:"Settings",shield:"ArkivGuard: Verified Safe (MotW + Zip-Slip Clean)",s1:"Idle Background Memory",s2:"Languages + Native RTL",s3:"Windows, Linux & macOS",s4:"Post-Write Audit",fHead:"Engineered for Speed, Safety & Precision",fSub:"Every operation in Arkiv protects your data against crashes, corruption, and malicious archives.",cHead:"How Arkiv Compares",cSub:"Modern security and cross-platform performance without ads or legacy bloat.",dHead:"Download Arkiv v1.5.2",dSub:"Official SHA-256 verified packages for desktop operating systems."},ar:{dir:"rtl",btn:"English",navFeat:"المميزات",navComp:"المقارنة",navDl:"التحميل",pill:"الإصدار الرسمي v1.5.2 • لغة C++17 أصلية • بدون إعلانات",title:"مدير الأرشيف العصري فائق السرعة والمؤمّن ضد التلف",sub:"مبني من الصفر بلغة C++17 الأصلية ومحرك 7-Zip-zstd. استمتع بإقلاع فوري، وكتابة ذرية تحمي ملفاتك من التلف، ودرع حماية متعدد الطبقات، وواجهة عربية أصيلة على Windows و Linux و macOS.",heroBtn:"تحميل لنظام ويندوز (x64)",secBtn:"حزم Linux و macOS",t1:"استخراج",t2:"ضغط",t3:"معاينة",t4:"فحص البصمة",t5:"الإعدادات",shield:"درع ArkivGuard: مفحوص وآمن تماماً",s1:"استهلاك الذاكرة في الخلفية",s2:"لغة مدمجة مع دعم عربي RTL أصيل",s3:"أنظمة Windows و Linux و macOS",s4:"تحقق تلقائي من السلامة",fHead:"مصمم للسرعة الفائقة والأمان والدقة",fSub:"كل عملية في Arkiv مبنية لحماية بياناتك من التلف المفاجئ والأرشيفات الملغومة.",cHead:"مقارنة Arkiv مع البرامج التقليدية",cSub:"أمان حديث وأداء عابر للأنظمة بدون إعلانات أو بطء.",dHead:"تحميل Arkiv v1.5.2 لجميع الأنظمة",dSub:"حزم رسمية موثّقة ببصمة SHA-256 لأنظمة سطح المكتب."}};
+
+function toggleLang(){isAr=!isAr;const t=isAr?d.ar:d.en;document.documentElement.dir=t.dir;document.documentElement.lang=isAr?"ar":"en";Object.keys(t).forEach(k=>{const e=document.getElementById(k);if(e)e.textContent=t[k]});document.getElementById("langBtn").textContent=t.btn;}
+
+</script></body></html>
