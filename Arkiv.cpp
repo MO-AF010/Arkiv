@@ -2323,7 +2323,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         const LangPack& L = m_langs[m_langIdx];
         wxDialog dlg(this, wxID_ANY,
             L.isRTL ? wxString::FromUTF8("‫حول برنامج Arkiv‬") : wxString("About Arkiv"),
-            wxDefaultPosition, wxSize(540, 355), wxDEFAULT_DIALOG_STYLE);
+            wxDefaultPosition, wxSize(610, 355), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
         dlg.SetBackgroundColour(m_colBgDark);
 
