@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a crash, compression error, or UI issue in Arkiv
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Arkiv Version
+      placeholder: e.g. v1.5.3
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - Linux (Ubuntu / Debian)
+        - macOS
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: 1. Open archive... 2. Click
+
+
+
+
+
+
+
+ Extract...
+    validations:
+      required: true
