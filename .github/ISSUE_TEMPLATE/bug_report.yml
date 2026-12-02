@@ -24,7 +24,7 @@ body:
     id: steps
     attributes:
       label: Steps to Reproduce
-      placeholder: 1. Open archive... 2. Click
+      placeholder: 1. Open archi
 
 
 
@@ -32,6 +32,6 @@ body:
 
 
 
- Extract...
+ve... 2. Click Extract...
     validations:
       required: true
