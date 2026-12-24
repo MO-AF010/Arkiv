@@ -7,10 +7,11 @@
 ; ============================================================
 
 #define AppName "Arkiv"
-#define AppVersion "1.5.3"
+#define AppVersion "1.5.4"
 #define AppPublisher "Arkiv"
 #define AppExe "Arkiv.exe"
 #define BuildDir "out\build\x64-release"
+
 
 [Setup]
 AppId={{B6E2C0D4-5A31-4C7B-9E0F-4A1D7C2E8F10}
@@ -73,8 +74,7 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Com
 Filename: "{app}\{#AppExe}"; Description: "Launch Arkiv"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-AppxPackage -AllUsers -Name Arkiva.ShellExtension | Remove-AppxPackage -AllUsers"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveShellPackage"
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq 'CN=Arkiva' | Remove-Item"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveShellCert"
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ""$p = Get-AppxPackage -Name Arkiva.ShellExtension; if ($p) {{ $p | Remove-AppxPackage }; Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq 'CN=Arkiva' | Remove-Item -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveShellPackageAndCert"; Check: IsWindows11
 
 [Code]
 const
@@ -89,6 +89,7 @@ begin
   GetWindowsVersionEx(V);
   Result := (V.Major >= 10) and (V.Build >= 22000);
 end;
+
 
 function NextToken(var S: String): String;
 var
@@ -106,6 +107,7 @@ begin
     Delete(S, 1, P);
   end;
 end;
+
 
 { Icon used for archive files: Assets\windows\zip_file.ico if you add one, otherwise the app icon. }
 function ArchiveIconPath: String;
@@ -275,10 +277,12 @@ begin
   if CurStep = ssInstall then
   begin
     { Unregister the old package first so ArkivShell.dll is not locked when files are replaced. }
-    Exec('powershell.exe',
-      '-NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -AllUsers -Name Arkiva.ShellExtension | Remove-AppxPackage -AllUsers"',
-      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if IsWindows11 then
+      Exec('powershell.exe',
+        '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$p = Get-AppxPackage -Name Arkiva.ShellExtension; if ($p) { $p | Remove-AppxPackage }"',
+        '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
+
   if CurStep = ssPostInstall then
   begin
     RemoveUserLevelVerbs;

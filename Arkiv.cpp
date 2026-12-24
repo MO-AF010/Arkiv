@@ -6,10 +6,12 @@
 #include <wx/config.h>
 #include <wx/stdpaths.h>
 #include <wx/filename.h>
+#include <wx/regex.h>
 #include <vector>
 #include <map>
 #include <wx/process.h>
 #include <thread>
+#include <chrono>
 #include <wx/dnd.h>
 #include <wx/clipbrd.h>
 #include <random>
@@ -72,6 +74,7 @@
 #include <wx/cmdline.h>
 extern char** environ;
 #endif
+
 
 
 wxString QuoteArg(const wxString& value) {
@@ -201,6 +204,33 @@ static wxString FormatWithCommas(unsigned long long n) {
 
 
 
+#ifdef _WIN32
+#include <mutex>
+#include <atomic>
+static std::mutex g_active7zMtx;
+static HANDLE g_active7zProcess = nullptr;
+static std::atomic_bool g_cancel7zRequested{ false };
+
+static bool SetActive7zProcessPaused(bool pause) {
+    std::lock_guard<std::mutex> lk(g_active7zMtx);
+    if (!g_active7zProcess) return false;
+    HMODULE hNt = GetModuleHandleW(L"ntdll.dll");
+    if (!hNt) return false;
+    typedef LONG(NTAPI* NtProcFn)(HANDLE);
+    auto fn = reinterpret_cast<NtProcFn>(GetProcAddress(hNt, pause ? "NtSuspendProcess" : "NtResumeProcess"));
+    return fn && (fn(g_active7zProcess) == 0);
+}
+
+static bool TerminateActive7zProcess() {
+    g_cancel7zRequested.store(true);
+    SetActive7zProcessPaused(false); // استئناف العملية أولاً إذا كانت معلقة حتى تنغلق فوراً
+    std::lock_guard<std::mutex> lk(g_active7zMtx);
+    if (!g_active7zProcess) return false;
+    return TerminateProcess(g_active7zProcess, 999) != 0;
+}
+#endif
+
+
 struct SevenZipResult {
     unsigned long exitCode = 1;
     unsigned long launchError = 0;
@@ -242,6 +272,12 @@ SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args,
         CloseHandle(readPipe);
         return result;
     }
+    if (onPercent) {
+        std::lock_guard<std::mutex> lk(g_active7zMtx);
+        g_active7zProcess = pi.hProcess;
+        g_cancel7zRequested.store(false);
+    }
+
     ArkivCore::AdaptiveEngine::ApplyProcessEcoMode(pi.hProcess, ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
 
     std::vector<char> buffer(4096);
@@ -263,6 +299,10 @@ SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args,
     CloseHandle(readPipe);
     WaitForSingleObject(pi.hProcess, INFINITE);
     GetExitCodeProcess(pi.hProcess, &result.exitCode);
+    if (onPercent) {
+        std::lock_guard<std::mutex> lk(g_active7zMtx);
+        if (g_active7zProcess == pi.hProcess) g_active7zProcess = nullptr;
+    }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return result;
@@ -286,6 +326,8 @@ SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args,
             break;
         }
     }
+    if (sevenZip.IsEmpty()) { result.launchError = 2; return result; }
+
 
     int pipefd[2];
     if (pipe(pipefd) != 0) {
@@ -348,11 +390,6 @@ SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args,
     return result;
 #endif
 }
-
-
-
-
-
 
 enum {
     ID_TAB_EXTRACT = 2001, ID_TAB_COMPRESS = 2002, ID_TAB_SETTINGS = 2003,
@@ -485,6 +522,9 @@ private:
     wxString m_previewTempDir;
     wxString m_currentArcFolder;
     std::map<wxString, int> m_extIconCache;
+    wxArrayString m_batchExtractQueue;
+    wxString m_batchExtractBaseDir;
+    size_t m_batchExtractIndex = 0;
 
     wxStaticText* m_lblCmpTitle = nullptr, * m_lblCmpSrc = nullptr, * m_lblCmpDest = nullptr, * m_lblCmpFormat = nullptr, * m_lblSplitMB = nullptr;
     wxTextCtrl* m_txtCmpSrc = nullptr, * m_txtCmpDest = nullptr;
@@ -507,6 +547,9 @@ private:
     CenteredComboBox* m_choiceLang = nullptr;
     FlatButton* m_btnContextMenu = nullptr;
     wxGauge* m_progressBar = nullptr;
+    FlatButton* m_btnPauseResume = nullptr;
+    FlatButton* m_btnCancelOp = nullptr;
+    bool m_isPaused = false;
     wxCheckBox* m_chkOpenAfterExt = nullptr;
     wxTextCtrl* m_txtHashResult = nullptr;
     wxTextCtrl* m_txtHashMd5 = nullptr;
@@ -518,6 +561,7 @@ private:
     wxStaticText* m_lblDeleteAfter = nullptr;
     wxStaticText* m_lblEcoMode = nullptr;
     wxStaticText* m_lblRecovery = nullptr;
+
 
 
 
@@ -1428,16 +1472,55 @@ private:
         m_lblStatus = new wxStaticText(m_rootPanel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
         m_lblStatus->SetForegroundColour(m_colTextMuted);
         wxFont stFont = m_lblStatus->GetFont(); stFont.SetPointSize(10); stFont.SetWeight(wxFONTWEIGHT_BOLD); m_lblStatus->SetFont(stFont);
-        m_progressBar = new wxGauge(m_rootPanel, wxID_ANY, 100, wxDefaultPosition, wxSize(220, 12), wxGA_HORIZONTAL | wxGA_SMOOTH);
+        m_progressBar = new wxGauge(m_rootPanel, wxID_ANY, 100, wxDefaultPosition, wxSize(140, 12), wxGA_HORIZONTAL | wxGA_SMOOTH);
         m_progressBar->Hide();
-        footerSizer->Add(m_lblStatus, 1, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 20);
-        footerSizer->Add(m_progressBar, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 20);
+
+        m_btnPauseResume = CreateStyledButton(m_rootPanel, wxID_ANY, Tr("إيقاف مؤقت", "Pause"), m_colBtnGray, wxSize(88, 28));
+        m_btnPauseResume->Hide();
+        m_btnPauseResume->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+#ifdef _WIN32
+            const bool nextPause = !m_isPaused;
+            if (SetActive7zProcessPaused(nextPause)) {
+                m_isPaused = nextPause;
+                if (m_isPaused) {
+                    m_btnPauseResume->SetLabel(Tr("استئناف", "Resume"));
+                    m_btnPauseResume->SetBackgroundColour(m_colBtnBlue);
+                    SetStatusMessage(Tr("متوقف مؤقتاً...", "Paused..."), true);
+                }
+                else {
+                    m_btnPauseResume->SetLabel(Tr("إيقاف مؤقت", "Pause"));
+                    StyleGrayButton(m_btnPauseResume);
+                    SetStatusMessage(Tr("جاري الاستكمال...", "Resuming..."), true);
+                }
+                m_btnPauseResume->Refresh();
+                if (m_rootPanel) m_rootPanel->Layout();
+            }
+#endif
+            });
+
+        m_btnCancelOp = CreateStyledButton(m_rootPanel, wxID_ANY, Tr("إلغاء", "Cancel"), wxColour(185, 50, 50), wxSize(76, 28));
+        m_btnCancelOp->Hide();
+        m_btnCancelOp->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+#ifdef _WIN32
+            m_batchExtractQueue.Clear();
+            m_batchExtractIndex = 0;
+            TerminateActive7zProcess();
+#endif
+            });
+
+        footerSizer->Add(m_lblStatus, 1, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 12);
+        footerSizer->Add(m_btnPauseResume, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+        footerSizer->Add(m_btnCancelOp, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
+        footerSizer->Add(m_progressBar, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
 
         rootSizer->Add(m_topBar, 0, wxEXPAND);
         rootSizer->Add(m_book, 1, wxEXPAND | wxALL, 10);
         rootSizer->Add(footerSizer, 0, wxEXPAND | wxBOTTOM | wxTOP, 8);
         m_rootPanel->SetSizer(rootSizer);
-    }
+}
+
+
+
 
     void UpdateExtractButtonLabel() {
         if (!m_btnStartExt) return;
@@ -2065,7 +2148,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.5.3";
+        const wxString currentVer = "1.5.4";
         wxDialog dlg(this, wxID_ANY, Tr("‫تحديث Arkiv‬", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2149,35 +2232,62 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                 bool updated = false;
                 if (info.updateAvailable && !info.downloadUrl.IsEmpty()) {
                     updated = ArkivCore::EngineUpdater::InstallEngineUpdateAtomic(info.downloadUrl, aliveDlg, err);
-                }                wxTheApp->CallAfter([this, aliveDlg, btnEngineUpdate, lblMsg, gauge, panel, info, updated, err]() {
+                }
+                wxTheApp->CallAfter([this, aliveDlg, btnEngineUpdate, lblMsg, gauge, panel, info, updated, err]() {
                     if (!aliveDlg->load()) return;
                     gauge->SetValue(100);
                     const wxString doneLbl = Tr("\u202Bمحرك 7Z-Zstd محدّث ✓\u202C", "7Z-Zstd Engine Up to Date ✓");
+
+                    auto fitButtonLabel = [&](FlatButton* btn, const wxString& text) {
+                        btn->SetLabel(text);
+                        StyleGrayButton(btn);
+                        wxClientDC dc(btn);
+                        dc.SetFont(btn->GetFont());
+                        int tw = 0, th = 0;
+                        dc.GetTextExtent(text, &tw, &th);
+                        wxSize curMin = btn->GetMinSize();
+                        int newW = std::max(curMin.GetWidth(), tw + 36);
+                        int newH = std::max(curMin.GetHeight(), th + 16);
+                        btn->SetMinSize(wxSize(newW, newH));
+                        btn->SetSize(wxSize(newW, newH));
+                        };
+
+                    wxString msgText;
                     if (!info.updateAvailable) {
                         gauge->Hide();
-                        btnEngineUpdate->SetLabel(doneLbl);
-                        StyleGrayButton(btnEngineUpdate);
+                        fitButtonLabel(btnEngineUpdate, doneLbl);
                         btnEngineUpdate->Enable(false);
-                        lblMsg->SetLabel(Tr("محرك الضغط محدّث بالفعل على أحدث إصدار مستقر: ", "Engine is already up to date: ") + info.localVersion);
+                        msgText = Tr("محرك الضغط محدّث بالفعل على أحدث إصدار مستقر: ", "Engine is already up to date: ") + info.localVersion;
                     }
                     else if (updated) {
                         wxConfig engCfg("Arkiv");
                         engCfg.Write("EngineLatestTag", info.latestVersion);
                         engCfg.Flush();
                         gauge->Hide();
-                        btnEngineUpdate->SetLabel(doneLbl);
-                        StyleGrayButton(btnEngineUpdate);
+                        fitButtonLabel(btnEngineUpdate, doneLbl);
                         btnEngineUpdate->Enable(false);
-                        lblMsg->SetLabel(Tr("تم تحديث المحرك بنجاح إلى ", "Engine updated successfully to ") + info.latestVersion);
+                        msgText = Tr("تم تحديث المحرك بنجاح إلى ", "Engine updated successfully to ") + info.latestVersion;
                     }
                     else {
                         btnEngineUpdate->Enable(true);
-                        lblMsg->SetLabel(Tr("فشل تحديث المحرك (تم استرجاع النسخة الأصلية): ", "Engine update failed (original restored): ") + err);
+                        msgText = Tr("فشل تحديث المحرك (تم استرجاع النسخة الأصلية): ", "Engine update failed (original restored): ") + err;
                     }
+
+                    lblMsg->SetLabel(msgText);
+                    lblMsg->Wrap(420);
                     panel->Layout();
+                    if (wxWindow* top = wxGetTopLevelParent(panel)) {
+                        wxSize best = panel->GetBestSize();
+                        int targetW = std::clamp(best.GetWidth() + 24, 420, 500);
+                        int targetH = std::max(best.GetHeight() + 16, 170);
+                        top->SetClientSize(wxSize(targetW, targetH));
+                        top->CentreOnParent();
+                    }
                     });
                 }).detach();
             });
+
+
 
 #ifdef _WIN32
         btnInstall->Bind(wxEVT_BUTTON, [this, aliveDlg, &downloadUrl, btnInstall, lblMsg, gauge, panel, &dlg](wxCommandEvent&) {
@@ -2367,7 +2477,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.5.3") : wxString("Version: 1.5.3"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.5.4") : wxString("Version: 1.5.4"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();
@@ -2577,6 +2687,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
     void SetStatusMessage(const wxString& msg, bool show = true) {
         if (!m_lblStatus) return;
         m_lblStatus->SetLabel(msg);
+        m_lblStatus->InvalidateBestSize();
         if (show && !msg.IsEmpty() && m_activeTab != 2) {
             m_lblStatus->Show();
         }
@@ -2586,6 +2697,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         if (m_rootPanel) m_rootPanel->Layout();
     }
 
+
     void SwitchTab(int idx) {
         m_activeTab = idx;
         m_book->SetSelection(idx);
@@ -2594,20 +2706,22 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         m_btnTabCompress->SetBackgroundColour(idx == 1 ? activeCol : m_colTopBlue);
         m_btnTabSettings->SetBackgroundColour(idx == 2 ? activeCol : m_colTopBlue);
         m_btnTabSettings->SetBitmap(CreateFlatIcon("settings", 20, idx == 2 ? activeCol : m_colTopBlue));
+
+        const bool busy = m_operationRunning.load();
         if (m_lblStatus) {
-            if (idx == 2 || !m_operationRunning.load()) {
-                m_lblStatus->Hide();
-            }
-            else {
-                m_lblStatus->Show();
-            }
+            if (idx == 2 || !busy) m_lblStatus->Hide();
+            else m_lblStatus->Show();
         }
+        if (m_progressBar) {
+            if (idx == 2 || !busy) m_progressBar->Hide();
+            else m_progressBar->Show();
+        }
+
         m_topBar->Refresh();
         m_topBar->Update();
         if (m_rootPanel) m_rootPanel->Layout();
     }
-
-             
+                
 
     void ApplyLanguage() {
         const LangPack& L = m_langs[m_langIdx];
@@ -3482,6 +3596,8 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
 
     void SetExtractSource(const wxString& path, bool remember) {
+        m_batchExtractQueue.Clear();
+        m_batchExtractIndex = 0;
         m_txtExtFile->SetValue(path);
         wxFileName fn(path);
         wxString dir = fn.GetPath();
@@ -3491,8 +3607,103 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         RefreshArchivePreview();
     }
 
+    static bool IsSecondarySplitPart(const wxString& filePath) {
+        const wxString fullName = wxFileName(filePath).GetFullName();
+        const wxString dir = wxFileName(filePath).GetPathWithSep();
 
-    void OnRecentSelect(wxCommandEvent& event) {
+        wxRegEx rePart(R"(^(.+)\.part([0-9]+)\.(rar|exe)$)", wxRE_ICASE);
+        if (rePart.Matches(fullName)) {
+            long num = 0;
+            if (rePart.GetMatch(fullName, 2).ToLong(&num) && num > 1) {
+                wxString base = rePart.GetMatch(fullName, 1);
+                wxString ext = rePart.GetMatch(fullName, 3);
+                for (int pad = 1; pad <= 4; ++pad) {
+                    if (wxFileExists(dir + base + wxString::Format(".part%0*d.", pad, 1) + ext)) return true;
+                }
+            }
+        }
+        wxRegEx reNum(R"(^(.+)\.([0-9]{3,4})$)", wxRE_ICASE);
+        if (reNum.Matches(fullName)) {
+            long num = 0;
+            wxString numStr = reNum.GetMatch(fullName, 2);
+            if (numStr.ToLong(&num) && num > 1) {
+                wxString base = reNum.GetMatch(fullName, 1);
+                if (wxFileExists(dir + base + wxString::Format(".%0*d", (int)numStr.length(), 1))) return true;
+            }
+        }
+        return false;
+    }
+
+    void SetExtractSourcesBatch(const wxArrayString& paths, bool remember) {
+        wxArrayString filtered;
+        for (const wxString& p : paths) {
+            if (!arkiv::IsArchivePath(p.ToStdWstring())) continue;
+            if (IsSecondarySplitPart(p)) continue;
+            filtered.Add(p);
+        }
+        if (filtered.IsEmpty()) return;
+
+        if (filtered.GetCount() == 1) {
+            SetExtractSource(filtered[0], remember);
+            return;
+        }
+
+        m_batchExtractQueue = filtered;
+        m_batchExtractIndex = 0;
+        m_txtExtFile->SetValue(wxString::Format(
+            Tr("%zu أرشيفات محددة للاستخراج المنفرد", "%zu archives selected for batch extraction"),
+            filtered.GetCount()));
+        wxFileName fn(filtered[0]);
+        wxString dir = fn.GetPath();
+        if (!dir.EndsWith("\\")) dir += "\\";
+        m_txtExtDir->SetValue(dir);
+        if (remember) AddRecentArchive(filtered[0]);
+    }
+
+
+    void ProcessNextBatchExtract() {
+        if (m_batchExtractIndex >= m_batchExtractQueue.GetCount()) {
+            const wxString doneBase = m_batchExtractBaseDir;
+            const size_t total = m_batchExtractQueue.GetCount();
+            m_batchExtractQueue.Clear();
+            m_batchExtractIndex = 0;
+            SetStatusMessage("", false);
+            wxMessageBox(
+                wxString::Format(Tr("تم استخراج %zu أرشيفات بنجاح، كل ملف في مجلده الخاص!",
+                    "Successfully extracted %zu archives, each into its own folder!"), total),
+                "Arkiv", wxICON_INFORMATION, this);
+            if (m_chkOpenAfterExt->GetValue() && !doneBase.IsEmpty() && wxDirExists(doneBase)) {
+#ifdef _WIN32
+                ShellExecuteW(nullptr, L"open", doneBase.wc_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#else
+                wxLaunchDefaultBrowser(wxFileName::FileNameToURL(doneBase));
+#endif
+            }
+            return;
+        }
+
+        const wxString arc = m_batchExtractQueue[m_batchExtractIndex];
+        const wxString pass = m_txtExtPass->GetValue();
+        wxString subDir = TrimTrailingSlash(m_batchExtractBaseDir) + wxFILE_SEP_PATH +
+            wxString(arkiv::ArchiveBaseName(arc.ToStdWstring()));
+        while (wxFileExists(subDir)) {
+            subDir += "_extracted";
+        }
+        {
+            wxLogNull suppressSysError;
+            wxFileName::Mkdir(subDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+        }
+
+        wxString args = "x " + QuoteArg(arc) + " " + QuoteArg("-o" + subDir) + " -y";
+        if (!pass.IsEmpty()) args += " " + QuoteArg("-p" + pass);
+        Run7zCommand(Op::Extract, args, subDir);
+
+        SetStatusMessage(wxString::Format(
+            Tr("جاري استخراج (%zu / %zu): %s", "Extracting (%zu / %zu): %s"),
+            m_batchExtractIndex + 1, m_batchExtractQueue.GetCount(), wxFileName(arc).GetFullName()), true);
+    }
+
+        void OnRecentSelect(wxCommandEvent& event) {
         const int sel = event.GetSelection();
         if (sel > 0) {
             const wxString path = m_choiceRecent->GetString(sel);
@@ -3501,10 +3712,16 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         }
     }
 
-    void OnBrowseArchive(wxCommandEvent&) {
-        wxFileDialog dlg(this, m_langs[m_langIdx].extFile, "", "", ArchiveFileFilter(), wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-        if (dlg.ShowModal() == wxID_OK) SetExtractSource(dlg.GetPath(), true);
-    }
+        void OnBrowseArchive(wxCommandEvent&) {
+            wxFileDialog dlg(this, m_langs[m_langIdx].extFile, "", "", ArchiveFileFilter(),
+                wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
+            if (dlg.ShowModal() == wxID_OK) {
+                wxArrayString paths;
+                dlg.GetPaths(paths);
+                SetExtractSourcesBatch(paths, true);
+            }
+        }
+
 
     void OnBrowseOutDir(wxCommandEvent&) {
         wxDirDialog dlg(this, m_langs[m_langIdx].extDir);
@@ -3590,7 +3807,27 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         if (m_btnTestArc) m_btnTestArc->Enable(!busy);
         if (m_btnStartCmp) m_btnStartCmp->Enable(!busy);
         if (m_btnCalcHash) m_btnCalcHash->Enable(!busy);
+        if (m_btnPauseResume) {
+            if (busy) {
+                m_isPaused = false;
+                m_btnPauseResume->SetLabel(Tr("إيقاف مؤقت", "Pause"));
+                StyleGrayButton(m_btnPauseResume);
+                if (m_activeTab != 2) m_btnPauseResume->Show();
+            }
+            else {
+                m_isPaused = false;
+                m_btnPauseResume->Hide();
+            }
+        }
+        if (m_btnCancelOp) {
+            if (busy && m_activeTab != 2) m_btnCancelOp->Show();
+            else m_btnCancelOp->Hide();
+        }
+        if (m_rootPanel) m_rootPanel->Layout();
     }
+
+
+
 
     void SetTaskbarProgress(int pct, bool active) {
 #ifdef _WIN32
@@ -3625,21 +3862,69 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             return;
         }
 
+        // حساب الحجم التقديري بالبايت لحساب السرعة (MB/s)
+        unsigned long long totalBytes = 0;
+        if (op == Op::Compress) {
+            totalBytes = m_cmpRawBytes;
+        }
+        else {
+            const wxString curArc = !m_batchExtractQueue.IsEmpty() && m_batchExtractIndex < m_batchExtractQueue.GetCount()
+                ? m_batchExtractQueue[m_batchExtractIndex]
+                : (m_txtExtFile ? m_txtExtFile->GetValue().Trim() : wxString());
+            if (!curArc.IsEmpty() && wxFileExists(curArc)) {
+                wxULongLong sz = wxFileName::GetSize(curArc);
+                if (sz != wxInvalidSize) totalBytes = sz.GetValue();
+            }
+        }
+
+        const wxString basePrefix = !m_batchExtractQueue.IsEmpty() && m_batchExtractIndex < m_batchExtractQueue.GetCount()
+            ? wxString::Format(Tr("استخراج (%zu/%zu) ", "Extracting (%zu/%zu) "),
+                m_batchExtractIndex + 1, m_batchExtractQueue.GetCount())
+            : (op == Op::Compress ? Tr("جاري الضغط ", "Compressing ")
+                : (op == Op::Test ? Tr("جاري الفحص ", "Testing ")
+                    : Tr("جاري الاستخراج ", "Extracting ")));
+
         SetBusyUi(true);
         m_progressBar->SetValue(0);
         m_progressBar->Show();
         SetTaskbarProgress(0, true);
-        m_lblStatus->SetLabel(Tr("جاري التنفيذ...", "Working..."));
-        m_rootPanel->Layout();
+        SetStatusMessage(basePrefix + "0%...", true);
 
         std::shared_ptr<std::atomic_bool> alive = m_alive;
         const wxString fullArgs = args + " -bsp1";
-        std::thread([this, alive, appDir, fullArgs, op, openDir]() {
-            SevenZipResult r = RunSevenZipCapture(appDir, fullArgs, [this, alive](int pct) {
-                wxTheApp->CallAfter([this, alive, pct]() {
+        const auto startTime = std::chrono::steady_clock::now();
+        auto lastUiUpdate = std::make_shared<std::chrono::steady_clock::time_point>(startTime);
+
+        std::thread([this, alive, appDir, fullArgs, op, openDir, totalBytes, basePrefix, startTime, lastUiUpdate]() {
+            SevenZipResult r = RunSevenZipCapture(appDir, fullArgs, [this, alive, totalBytes, basePrefix, startTime, lastUiUpdate](int pct) {
+                const auto now = std::chrono::steady_clock::now();
+                const double elapsedSec = std::chrono::duration<double>(now - startTime).count();
+                const double sinceLastMs = std::chrono::duration<double, std::milli>(now - *lastUiUpdate).count();
+                if (sinceLastMs < 250.0 && pct < 100) return;
+                *lastUiUpdate = now;
+
+                wxString metricText = wxString::Format("%s%d%%", basePrefix, pct);
+                if (pct > 0 && elapsedSec > 0.35) {
+                    const double remSec = elapsedSec * (100.0 - pct) / static_cast<double>(pct);
+                    const int etaTotal = static_cast<int>(remSec + 0.5);
+                    const int etaMin = etaTotal / 60;
+                    const int etaSec = etaTotal % 60;
+
+                    if (totalBytes > 0) {
+                        const double processedMB = (static_cast<double>(totalBytes) * (pct / 100.0)) / (1024.0 * 1024.0);
+                        const double speedMBs = processedMB / elapsedSec;
+                        metricText += wxString::Format(" | %.1f MB/s | ETA %02d:%02d", speedMBs, etaMin, etaSec);
+                    }
+                    else {
+                        metricText += wxString::Format(" | ETA %02d:%02d", etaMin, etaSec);
+                    }
+                }
+
+                wxTheApp->CallAfter([this, alive, pct, metricText]() {
                     if (alive->load()) {
                         m_progressBar->SetValue(pct);
                         SetTaskbarProgress(pct, true);
+                        SetStatusMessage(metricText, true);
                     }
                     });
                 });
@@ -3720,9 +4005,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
     }
 
 
-  
-   
-    
+           
     void OnOperationDone(Op op, const SevenZipResult& r, const wxString& openDir) {
         m_operationRunning = false;
         SetBusyUi(false);
@@ -3731,9 +4014,36 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         SetTaskbarProgress(0, false);
         m_rootPanel->Layout();
 
+#ifdef _WIN32
+        if (g_cancel7zRequested.exchange(false)) {
+            m_batchExtractQueue.Clear();
+            m_batchExtractIndex = 0;
+            SetStatusMessage(Tr("تم إلغاء العملية.", "Operation cancelled."), true);
+            return;
+        }
+#endif
+
         const bool launched = r.launchError == 0;
         if (launched && r.exitCode == 0) {
             SetStatusMessage("", false);
+
+            // تمرير Zone.Identifier للملف المستخرج الحالي (سواء فردي أو ضمن طابور)
+            if (op == Op::Extract && !openDir.IsEmpty() && wxDirExists(openDir)) {
+                const wxString curArc = !m_batchExtractQueue.IsEmpty()
+                    ? m_batchExtractQueue[m_batchExtractIndex]
+                    : (m_txtExtFile ? m_txtExtFile->GetValue().Trim() : wxString());
+                if (!curArc.IsEmpty()) {
+                    ArkivCore::SecurityAndRepair::PropagateZoneIdentifier(curArc, openDir);
+                }
+            }
+
+            // الانتقال تلقائياً إلى الأرشيف التالي في حالة الاستخراج المتعدد
+            if (op == Op::Extract && !m_batchExtractQueue.IsEmpty()) {
+                ++m_batchExtractIndex;
+                ProcessNextBatchExtract();
+                return;
+            }
+
 #ifdef _WIN32
             if (m_txtExtPass && !m_txtExtPass->IsEmpty()) {
                 std::wstring tmp = m_txtExtPass->GetValue().ToStdWstring();
@@ -3747,7 +4057,6 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             wxMessageBox(op == Op::Test ? Tr("\xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD8\xB3\xD9\x84\xD9\x8A\xD9\x85 \xD9\x88\xD9\x84\xD8\xA7 \xD8\xAA\xD9\x88\xD8\xAC\xD8\xAF \xD8\xA3\xD8\xAE\xD8\xB7\xD8\xA7\xD8\xA1.", "The archive is healthy. No errors were found.")
                 : Tr("\xD8\xAA\xD9\x85\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9 \xD8\xA8\xD9\x86\xD8\xAC\xD8\xA7\xD8\xAD!", "Operation completed successfully!"),
                 "Arkiv", wxICON_INFORMATION, this);
-            if (op == Op::Extract && !openDir.IsEmpty() && wxDirExists(openDir) && m_txtExtFile) { ArkivCore::SecurityAndRepair::PropagateZoneIdentifier(m_txtExtFile->GetValue().Trim(), openDir); }
             if (op == Op::Extract && m_chkOpenAfterExt->GetValue() && !openDir.IsEmpty() && wxDirExists(openDir)) {
 #ifdef _WIN32
                 ShellExecuteW(nullptr, L"open", openDir.wc_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -3768,8 +4077,13 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                 m_txtExtPass->SetValue(newPass);
 
                 if (op == Op::Extract) {
-                    wxCommandEvent dummyEvt;
-                    OnStartExtract(dummyEvt);
+                    if (!m_batchExtractQueue.IsEmpty()) {
+                        ProcessNextBatchExtract();
+                    }
+                    else {
+                        wxCommandEvent dummyEvt;
+                        OnStartExtract(dummyEvt);
+                    }
                 }
                 else {
                     const wxString arc = m_txtExtFile->GetValue().Trim();
@@ -3778,10 +4092,16 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                 }
             }
             else {
+                m_batchExtractQueue.Clear();
+                m_batchExtractIndex = 0;
                 SetStatusMessage("", false);
             }
             return;
         }
+
+        // إيقاف الطابور في حال حدوث خطأ أو إلغاء
+        m_batchExtractQueue.Clear();
+        m_batchExtractIndex = 0;
 
         wxString detail;
         if (!launched) detail = wxString::Format("System error: %lu", (unsigned long)r.launchError);
@@ -3795,14 +4115,32 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             return;
         }
 
-        if (op == Op::Test && m_txtExtFile) { const wxString badArc = m_txtExtFile->GetValue().Trim(); const bool hasRec = wxFileExists(badArc + ".arkrec"); const wxString qMsg = hasRec ? Tr("الأرشيف تالف، ولكن يوجد ملف حماية (.arkrec) بجانبه.\nهل تريد إصلاح الأرشيف الآن؟", "Archive is corrupted, but a Recovery Record (.arkrec) was found.\nDo you want to repair it now?") : Tr("الأرشيف تالف. هل تريد محاولة استنقاذ الملفات السليمة المتبقية منه؟", "Archive is corrupted. Do you want to attempt salvaging remaining intact files?"); if (wxMessageBox(qMsg, "Arkiv Smart Repair", wxYES_NO | wxICON_WARNING, this) == wxYES) { wxString repairedPath; if (hasRec && ArkivCore::SecurityAndRepair::RepairArchiveWithParity(badArc, repairedPath)) { SetExtractSource(repairedPath, true); wxMessageBox(Tr("تم ترميم الأرشيف بنجاح وحفظه باسم:\n", "Archive repaired successfully and saved as:\n") + repairedPath, "Arkiv", wxICON_INFORMATION, this); return; } wxFileName fn(badArc); wxString salvageDir = fn.GetPathWithSep() + fn.GetName() + "_salvaged"; wxFileName::Mkdir(salvageDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL); Run7zCommand(Op::Extract, "x " + QuoteArg(badArc) + " " + QuoteArg("-o" + salvageDir) + " -y", salvageDir); return; } }
+        if (op == Op::Test && m_txtExtFile) {
+            const wxString badArc = m_txtExtFile->GetValue().Trim();
+            const bool hasRec = wxFileExists(badArc + ".arkrec");
+            const wxString qMsg = hasRec
+                ? Tr("الأرشيف تالف، ولكن يوجد ملف حماية (.arkrec) بجانبه.\nهل تريد إصلاح الأرشيف الآن؟", "Archive is corrupted, but a Recovery Record (.arkrec) was found.\nDo you want to repair it now?")
+                : Tr("الأرشيف تالف. هل تريد محاولة استنقاذ الملفات السليمة المتبقية منه؟", "Archive is corrupted. Do you want to attempt salvaging remaining intact files?");
+            if (wxMessageBox(qMsg, "Arkiv Smart Repair", wxYES_NO | wxICON_WARNING, this) == wxYES) {
+                wxString repairedPath;
+                if (hasRec && ArkivCore::SecurityAndRepair::RepairArchiveWithParity(badArc, repairedPath)) {
+                    SetExtractSource(repairedPath, true);
+                    wxMessageBox(Tr("تم ترميم الأرشيف بنجاح وحفظه باسم:\n", "Archive repaired successfully and saved as:\n") + repairedPath, "Arkiv", wxICON_INFORMATION, this);
+                    return;
+                }
+                wxFileName fn(badArc);
+                wxString salvageDir = fn.GetPathWithSep() + fn.GetName() + "_salvaged";
+                wxFileName::Mkdir(salvageDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+                Run7zCommand(Op::Extract, "x " + QuoteArg(badArc) + " " + QuoteArg("-o" + salvageDir) + " -y", salvageDir);
+                return;
+            }
+        }
         SetStatusMessage(Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9", "Operation failed"), true);
         const wxString hint = isPasswordIssue
             ? Tr("\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1 \xD8\xBA\xD9\x8A\xD8\xB1 \xD8\xB5\xD8\xAD\xD9\x8A\xD8\xAD\xD8\xA9 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD9\x85\xD8\xAD\xD9\x85\xD9\x8A \xD8\xA8\xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "The password is wrong, or the archive is password protected.\n")
             : Tr("\xD9\x81\xD8\xB4\xD9\x84\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD9\x85\xD9\x84\xD9\x8A\xD8\xA9. \xD8\xAA\xD8\xAD\xD9\x82\xD9\x82 \xD9\x85\xD9\x86 \xD8\xA7\xD9\x84\xD9\x85\xD9\x84\xD9\x81 \xD8\xA3\xD9\x88 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB1 \xD8\xA3\xD9\x88 \xD9\x83\xD9\x84\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD8\xB1\xD9\x88\xD8\xB1.\n", "Operation failed. Check the archive, path or password.\n");
         wxMessageBox(hint + detail, "Arkiv", wxICON_ERROR, this);
     }
-
     wxString ResolveSmartExtractDir(const wxString& arcPath, const wxString& chosenOut) const {
         if (m_allEntries.empty()) return chosenOut;
 
@@ -3839,7 +4177,6 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
 
         const wxString lastFolderName = wxFileName(chosenOut).GetFullName();
 
-        // الحالة 1: مجلد رئيسي واحد فقط داخل الأرشيف -> منع تكرار المجلد (Folder/Folder)
         if (topRoots.size() == 1 && singleRootIsDir && !lastFolderName.IsEmpty()) {
             if (lastFolderName.CmpNoCase(topRoots[0]) == 0) {
                 const wxString parentPath = TrimTrailingSlash(wxFileName(chosenOut).GetPath());
@@ -3848,7 +4185,6 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                 }
             }
         }
-        // الحالة 2: ملفات/مجلدات متعددة متفرقة في الجذر -> وضعها في مجلد باسم الأرشيف
         else if (topRoots.size() > 1) {
             const wxString arcBaseName = wxFileName(arcPath).GetName();
             if (!arcBaseName.IsEmpty() && lastFolderName.CmpNoCase(arcBaseName) != 0) {
@@ -3864,6 +4200,18 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         const wxString arc = m_txtExtFile->GetValue().Trim();
         wxString out = TrimTrailingSlash(m_txtExtDir->GetValue().Trim());
         const wxString pass = m_txtExtPass->GetValue();
+
+        if (!m_batchExtractQueue.IsEmpty()) {
+            if (out.IsEmpty()) {
+                wxMessageBox(Tr("يرجى تحديد مجلد الاستخراج.", "Please select the destination folder."), "Arkiv", wxICON_WARNING, this);
+                return;
+            }
+            m_batchExtractBaseDir = out;
+            m_batchExtractIndex = 0;
+            ProcessNextBatchExtract();
+            return;
+        }
+
         if (arc.IsEmpty() || out.IsEmpty()) {
             wxMessageBox(Tr("\xD9\x8A\xD8\xB1\xD8\xAC\xD9\x89 \xD8\xAA\xD8\xAD\xD8\xAF\xD9\x8A\xD8\xAF \xD9\x85\xD9\x84\xD9\x81 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB1\xD8\xB4\xD9\x8A\xD9\x81 \xD9\x88\xD9\x85\xD8\xAC\xD9\x84\xD8\xAF \xD8\xA7\xD9\x84\xD8\xA7\xD8\xB3\xD8\xAA\xD8\xAE\xD8\xB1\xD8\xA7\xD8\xAC.", "Please select the archive file and the destination folder."),
                 "Arkiv", wxICON_WARNING, this);
@@ -3909,16 +4257,14 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
                     "Arkiv Security Shield", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this);
                 if (spoofAns != wxYES) return;
             }
-
         }
 
-        // جمع العناصر المحددة في قائمة المعاينة (إن وُجدت)
         wxArrayString selectedTargets;
         if (m_archivePreview) {
             long item = -1;
             while ((item = m_archivePreview->GetNextItem(item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED)) != -1) {
                 const long data = m_archivePreview->GetItemData(item);
-                if (data == -1) continue; // تجاهل عنصر الرجوع ".."
+                if (data == -1) continue;
                 if (data == -2) {
                     wxString folderRel = m_archivePreview->GetItemText(item, 1);
                     if (!folderRel.IsEmpty()) selectedTargets.Add(folderRel);
@@ -3932,7 +4278,6 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             out = ResolveSmartExtractDir(arc, out);
         }
 
-        // تجنب تصادم اسم مجلد الاستخراج مع ملف موجود بنفس الاسم
         while (wxFileExists(out)) {
             out += "_extracted";
         }
@@ -3956,9 +4301,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         Run7zCommand(Op::Extract, args, out);
     }
 
-
-
-
+   
     void OnTestArchive(wxCommandEvent&) {
         const wxString arc = m_txtExtFile->GetValue().Trim();
         const wxString pass = m_txtExtPass->GetValue();
@@ -3979,14 +4322,20 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
             ArkivDropTarget(ArkivFrame* owner) : m_owner(owner) {}
             bool OnDropFiles(wxCoord, wxCoord, const wxArrayString& filenames) override {
                 if (filenames.IsEmpty()) return false;
-                const wxString path = filenames[0];
-                if (arkiv::IsArchivePath(path.ToStdWstring())) {
+                bool allArchives = true;
+                for (const wxString& f : filenames) {
+                    if (!arkiv::IsArchivePath(f.ToStdWstring())) {
+                        allArchives = false;
+                        break;
+                    }
+                }
+                if (allArchives) {
                     m_owner->SwitchTab(0);
-                    m_owner->SetExtractSource(path, true);
+                    m_owner->SetExtractSourcesBatch(filenames, true);
                 }
                 else {
                     m_owner->SwitchTab(1);
-                    m_owner->SetCompressSource(path);
+                    m_owner->SetCompressSource(filenames[0]);
                 }
                 return true;
             }
@@ -3996,6 +4345,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         m_rootPanel->SetDropTarget(new ArkivDropTarget(this));
     }
 
+       
     void OnGeneratePassword(wxCommandEvent&) {
         static const char chars[] = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
         const unsigned count = static_cast<unsigned>(sizeof(chars) - 1);
