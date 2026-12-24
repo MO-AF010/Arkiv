@@ -2,10 +2,10 @@
   <img src="Assets/png/arkiv-256.png" alt="شعار Arkiv" width="110" height="110" />
   <h1>برنامج Arkiv</h1>
   <p><strong>مدير أرشيفات فائق السرعة ومتعدد المنصات بلغة C++17 الأصلية مع كتابة ذرّية ودرع حماية متعدد الطبقات</strong></p>
-  <p><kbd>الإصدار v1.5.3</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 لغة · دعم عربي RTL</kbd> &nbsp; <kbd>بدون إعلانات</kbd></p>
+  <p><kbd>الإصدار v1.5.5</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 لغة · دعم عربي RTL</kbd> &nbsp; <kbd>بدون إعلانات</kbd></p>
   <p>
     <a href="https://github.com/MO-AF010/Arkiv/actions/workflows/ci.yml"><img src="https://github.com/MO-AF010/Arkiv/actions/workflows/ci.yml/badge.svg" alt="Arkiv CI" /></a>
-    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>أحدث إصدار: v1.5.3</kbd></a>
+    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>أحدث إصدار: v1.5.5</kbd></a>
     <a href="https://mo-af010.github.io/Arkiv/"><kbd>الموقع الرسمي</kbd></a>
   </p>
   <p>
