@@ -1706,7 +1706,7 @@ private:
             e.Skip();
             if (!m_isDarkTheme && m_archivePreview) {
                 CallAfter([this]() {
-                    if (!m_isDarkTheme && m_archivePreview && m_archivePreview->GetHWND()) {
+                    if (!m_isDarkTheme && m_archivePreview && m_archivePreview->IsShownOnScreen()) {
                         wxClientDC dc(m_archivePreview);
                         wxSize sz = m_archivePreview->GetClientSize();
                         dc.SetPen(wxPen(wxColour(222, 227, 235), 1));
