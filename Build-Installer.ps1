@@ -60,6 +60,10 @@ if (!$iscc) { throw "ISCC.exe not found." }
 & $iscc "$Root\Arkiv.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed." }
 
+$verMatch = Select-String -Path "$Root\Arkiv.iss" -Pattern '#define AppVersion "([^"]+)"'
+$ver = if ($verMatch) { $verMatch.Matches[0].Groups[1].Value } else { "1.5.6" }
+Copy-Item (Join-Path $Root "installer\ArkivSetup-$ver.exe") (Join-Path $Root "installer\ArkivSetupCore.exe") -Force
+
 Step "5/5: Publishing Final WPF Setup Executable..."
 Get-Process -Name "ArkivSetup" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$Root\ArkivSetupUI\bin", "$Root\ArkivSetupUI\obj"
@@ -68,8 +72,6 @@ $outRelease = Join-Path $Root "installer\release"
 dotnet publish "$Root\ArkivSetupUI\ArkivSetupUI.csproj" -c Release -r win-x64 -o $outRelease
 if ($LASTEXITCODE -ne 0) { throw "WPF publish failed." }
 
-$verMatch = Select-String -Path "$Root\Arkiv.iss" -Pattern '#define AppVersion "([^"]+)"'
-$ver = if ($verMatch) { $verMatch.Matches[0].Groups[1].Value } else { "1.5.6" }
 $finalExe = Join-Path $Root "installer\ArkivSetup-$ver.exe"
 Copy-Item (Join-Path $outRelease "ArkivSetup.exe") $finalExe -Force
 Write-Host "`nBUILD SUCCEEDED: $finalExe" -ForegroundColor Green
