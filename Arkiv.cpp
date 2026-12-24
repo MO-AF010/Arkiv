@@ -989,8 +989,6 @@ private:
     }
 
 
-
-
     void StyleGrayButton(FlatButton* b) {
         if (!b) return;
         b->SetBackgroundColour(m_colBtnGray);
@@ -1090,10 +1088,6 @@ private:
                 });
             };
 
-
-
-
-
         hideFocusRect(m_chkDeleteAfter);
         hideFocusRect(m_chkEcoMode);
         hideFocusRect(m_chkOpenAfterExt);
@@ -1111,26 +1105,28 @@ private:
         makeRounded(m_progressBar, 10, 1);
 
         if (m_archivePreview && m_archivePreview->GetHWND()) {
-            theme(m_archivePreview, L"DarkMode_Explorer", nullptr);
-            HWND header = ListView_GetHeader((HWND)m_archivePreview->GetHWND());
-            if (header) SetWindowTheme(header, dark ? L"DarkMode_ItemsView" : nullptr, nullptr);
-            makeRounded(m_archivePreview, 12, 2);
+            HWND hList = (HWND)m_archivePreview->GetHWND();
+            SetWindowTheme(hList, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+            HWND header = ListView_GetHeader(hList);
+            if (header) {
+                SetWindowTheme(header, dark ? L"DarkMode_ItemsView" : L"ItemsView", nullptr);
+            }
+            DWORD exStyle = ListView_GetExtendedListViewStyle(hList);
+            exStyle = (exStyle | LVS_EX_DOUBLEBUFFER) & ~LVS_EX_GRIDLINES;
+            ListView_SetExtendedListViewStyle(hList, exStyle);
+            makeRounded(m_archivePreview, 12, 0);
         }
 #endif
 
         if (m_archivePreview) {
+            m_archivePreview->SetSingleStyle(wxLC_HRULES, false);
+            m_archivePreview->SetSingleStyle(wxLC_VRULES, true);
             m_archivePreview->SetHeaderAttr(wxItemAttr(
                 dark ? wxColour(235, 238, 242) : wxColour(30, 34, 40),
-                dark ? wxColour(26, 27, 30) : wxColour(230, 234, 240),
+                dark ? wxColour(26, 27, 30) : wxColour(232, 236, 242),
                 wxFontInfo(10).Bold()));
         }
     }
-
-
-
-
-
-
 
     void SyncDestExtension() {
         if (!m_txtCmpDest || !m_choiceFormat) return;
@@ -1139,6 +1135,9 @@ private:
         const int fmt = std::max(0, m_choiceFormat->GetSelection());
         m_txtCmpDest->SetValue(StripArchiveSuffix(dest) + SuffixForFormat(fmt));
     }
+
+    
+   
 
     void InitColors() {
         auto p = arkiv::ThemePalette::Create(m_isDarkTheme);
@@ -1201,8 +1200,6 @@ private:
         btn->SetFont(f);
         return btn;
     }
-
-
 
 
 
@@ -1312,9 +1309,6 @@ private:
 #endif
         return txt;
     }
-
-
-
 
 
     void BuildInterface() {
@@ -1649,10 +1643,14 @@ private:
         public:
             ArkivPreviewSplitter(wxWindow* parent, bool* isDarkRef, wxColour* bgRef)
                 : wxSplitterWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                    wxSP_LIVE_UPDATE | wxSP_NOBORDER | wxCLIP_CHILDREN),
+                    wxSP_LIVE_UPDATE | wxSP_NOBORDER),
                 m_isDark(isDarkRef), m_bg(bgRef) {
+                SetBackgroundStyle(wxBG_STYLE_PAINT);
+                SetBackgroundColour(*m_bg);
                 SetSashGravity(0.68);
                 SetMinimumPaneSize(210);
+
+                Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {});
                 Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
                     wxAutoBufferedPaintDC dc(this);
                     wxSize sz = GetClientSize();
@@ -1662,12 +1660,21 @@ private:
 
                     int pos = GetSashPosition();
                     int sw = GetSashSize();
-                    int cx = pos + sw / 2;
+                    int cx = (GetLayoutDirection() == wxLayout_RightToLeft)
+                        ? (sz.x - pos - sw / 2)
+                        : (pos + sw / 2);
                     int cy = sz.y / 2;
                     wxColour grip = *m_isDark ? wxColour(95, 108, 128) : wxColour(165, 178, 198);
                     dc.SetPen(wxPen(grip, 2));
                     dc.DrawLine(cx - 1, cy - 16, cx - 1, cy + 16);
                     dc.DrawLine(cx + 2, cy - 16, cx + 2, cy + 16);
+                    });
+
+                Bind(wxEVT_SPLITTER_SASH_POS_CHANGED, [this](wxSplitterEvent& e) {
+                    e.Skip();
+                    if (GetWindow1()) GetWindow1()->Refresh(true);
+                    if (GetWindow2()) GetWindow2()->Refresh(true);
+                    Refresh(false);
                     });
             }
         private:
@@ -1676,14 +1683,16 @@ private:
         };
 
         auto* previewSplitter = new ArkivPreviewSplitter(page, &m_isDarkTheme, &m_colBgDark);
-        previewSplitter->SetLayoutDirection(wxLayout_LeftToRight);
         previewSplitter->SetBackgroundColour(m_colBgDark);
 
-        // Left Pane: Archive Preview List
-        m_archivePreview = new wxListCtrl(previewSplitter, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-            wxLC_REPORT | wxBORDER_NONE);
+        // Left Pane: Archive Preview List wrapped in a background-matched container
+        auto* listContainer = new wxPanel(previewSplitter, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
+        listContainer->SetBackgroundColour(m_colBgDark);
+        auto* listBox = new wxBoxSizer(wxVERTICAL);
+
+        m_archivePreview = new wxListCtrl(listContainer, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+            wxLC_REPORT | wxLC_VRULES | wxBORDER_NONE);
         m_archivePreview->SetMinSize(wxSize(260, 95));
-        m_archivePreview->SetLayoutDirection(wxLayout_LeftToRight);
         m_archivePreview->SetBackgroundColour(m_colInputDark);
         m_archivePreview->SetTextColour(m_colInputText);
         wxFont listFont = m_archivePreview->GetFont();
@@ -1693,16 +1702,40 @@ private:
         m_archivePreview->InsertColumn(1, "Path", wxLIST_FORMAT_LEFT, 160);
         m_archivePreview->InsertColumn(2, "Size", wxLIST_FORMAT_LEFT, 90);
 
-        auto fitPending = std::make_shared<bool>(false);
-        m_archivePreview->Bind(wxEVT_SIZE, [this, fitPending](wxSizeEvent& e) {
+        m_archivePreview->Bind(wxEVT_PAINT, [this](wxPaintEvent& e) {
             e.Skip();
-            if (!*fitPending) {
-                *fitPending = true;
-                CallAfter([this, fitPending]() {
-                    *fitPending = false;
-                    if (m_archivePreview) FitPreviewColumns();
+            if (!m_isDarkTheme && m_archivePreview) {
+                CallAfter([this]() {
+                    if (!m_isDarkTheme && m_archivePreview && m_archivePreview->GetHWND()) {
+                        wxClientDC dc(m_archivePreview);
+                        wxSize sz = m_archivePreview->GetClientSize();
+                        dc.SetPen(wxPen(wxColour(222, 227, 235), 1));
+                        const bool isRtl = (m_archivePreview->GetLayoutDirection() == wxLayout_RightToLeft);
+                        int x = isRtl ? sz.x : 0;
+                        for (int col = 0; col < 3; ++col) {
+                            int w = m_archivePreview->GetColumnWidth(col);
+                            x += isRtl ? -w : w;
+                            if (x > 2 && x < sz.x - 2) {
+                                dc.DrawLine(x, 24, x, sz.y);
+                            }
+                        }
+                    }
                     });
             }
+            });
+
+#ifdef _WIN32
+        if (m_archivePreview->GetHWND()) {
+            SetWindowTheme((HWND)m_archivePreview->GetHWND(), m_isDarkTheme ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+        }
+#endif
+
+        listBox->Add(m_archivePreview, 1, wxEXPAND | wxALL, 1);
+        listContainer->SetSizer(listBox);
+
+        m_archivePreview->Bind(wxEVT_SIZE, [this](wxSizeEvent& e) {
+            e.Skip();
+            if (m_archivePreview) FitPreviewColumns();
             });
 
         m_archivePreview->Bind(wxEVT_LIST_ITEM_ACTIVATED, &ArkivFrame::OnPreviewItemActivated, this);
@@ -1738,6 +1771,7 @@ private:
 
         m_previewImages = new wxImageList(22, 22, true, 12);
         m_archivePreview->AssignImageList(m_previewImages, wxIMAGE_LIST_SMALL);
+
 
         // Right Pane: Side Preview Card (Resizable + Rich File Info + Images + Text/Code)
         m_previewSideCard = new wxPanel(previewSplitter, wxID_ANY, wxDefaultPosition, wxSize(250, -1), wxBORDER_NONE);
@@ -1799,9 +1833,9 @@ private:
         sideSizer->Add(m_previewFileInfo, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, 10);
         m_previewSideCard->SetSizer(sideSizer);
 
-        previewSplitter->SplitVertically(m_archivePreview, m_previewSideCard, -255);
+        previewSplitter->SplitVertically(listContainer, m_previewSideCard, -255);
 
-        previewSplitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING, [previewSplitter](wxSplitterEvent& e) {
+        previewSplitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING, [this, previewSplitter](wxSplitterEvent& e) {
             const int totalW = previewSplitter->GetClientSize().GetWidth();
             const int sashW = previewSplitter->GetSashSize();
             const int minLeft = 260;
@@ -1811,7 +1845,9 @@ private:
                 if (pos < minLeft) e.SetSashPosition(minLeft);
                 else if (pos > totalW - minRight - sashW) e.SetSashPosition(totalW - minRight - sashW);
             }
+            if (m_archivePreview) FitPreviewColumns();
             });
+
 
         previewSplitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGED, [this, previewSplitter](wxSplitterEvent&) {
             previewSplitter->Refresh();
@@ -1822,6 +1858,7 @@ private:
                 m_previewSideCard->Refresh();
             }
             });
+
 
         m_lblFilesCount = new wxStaticText(page, wxID_ANY, "");
         m_lblFilesCount->SetForegroundColour(m_colTextWhite);
@@ -3519,9 +3556,6 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
     }
 
 
-
-
-
     void RefreshArchivePreview() {
         if (!m_archivePreview) return;
         const wxString archive = m_txtExtFile->GetValue().Trim();
@@ -3576,22 +3610,34 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         const int total = clientSz.GetWidth();
         if (total <= 120 || clientSz.GetHeight() < 45) return;
 
-        const int avail = std::max(220, total - 20);
-        const int sizeCol = std::max(72, (int)(avail * 0.18));
-        const int pathCol = std::max(85, (int)(avail * 0.30));
-        const int nameCol = std::max(100, avail - sizeCol - pathCol);
+        const int avail = std::max(100, total - 22);
+        const int sizeCol = std::max(55, (int)(avail * 0.18));
+        const int pathCol = std::max(65, (int)(avail * 0.30));
+        const int nameCol = std::max(60, avail - sizeCol - pathCol);
 
-        if (m_archivePreview->GetColumnWidth(0) == nameCol &&
-            m_archivePreview->GetColumnWidth(1) == pathCol &&
-            m_archivePreview->GetColumnWidth(2) == sizeCol) {
-            return;
+        const int curTotal = m_archivePreview->GetColumnWidth(0) +
+            m_archivePreview->GetColumnWidth(1) +
+            m_archivePreview->GetColumnWidth(2);
+
+        // عند التضييق نصغّر العمود الأول أولاً حتى لا يتجاوز المجموع عرض القائمة أبداً
+        if (avail < curTotal) {
+            m_archivePreview->SetColumnWidth(0, nameCol);
+            m_archivePreview->SetColumnWidth(1, pathCol);
+            m_archivePreview->SetColumnWidth(2, sizeCol);
+        }
+        else {
+            m_archivePreview->SetColumnWidth(2, sizeCol);
+            m_archivePreview->SetColumnWidth(1, pathCol);
+            m_archivePreview->SetColumnWidth(0, nameCol);
         }
 
-        m_archivePreview->SetColumnWidth(0, nameCol);
-        m_archivePreview->SetColumnWidth(1, pathCol);
-        m_archivePreview->SetColumnWidth(2, sizeCol);
+#ifdef _WIN32
+        if (m_archivePreview->GetHWND()) {
+            HWND hList = (HWND)m_archivePreview->GetHWND();
+            ShowScrollBar(hList, SB_HORZ, FALSE);
+        }
+#endif
     }
-
 
 
 
@@ -4741,6 +4787,15 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         if (m_archivePreview) {
             m_archivePreview->SetBackgroundColour(m_colInputDark);
             m_archivePreview->SetTextColour(m_colInputText);
+            if (m_archivePreview->GetParent()) {
+                m_archivePreview->GetParent()->SetBackgroundColour(m_colInputDark);
+                m_archivePreview->GetParent()->Refresh();
+            }
+#ifdef _WIN32
+            if (m_archivePreview->GetHWND()) {
+                SetWindowTheme((HWND)m_archivePreview->GetHWND(), m_isDarkTheme ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+            }
+#endif
             m_archivePreview->Refresh();
         }
         if (m_previewSideCard) {
@@ -4757,6 +4812,8 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         if (m_topBar) m_topBar->Refresh();
         m_rootPanel->Refresh();
     }
+
+
 
 
 
