@@ -1,4 +1,4 @@
-﻿param(
+param(
     [switch]$Clean,
     [switch]$Run
 )
@@ -68,6 +68,9 @@ $outRelease = Join-Path $Root "installer\release"
 dotnet publish "$Root\ArkivSetupUI\ArkivSetupUI.csproj" -c Release -r win-x64 -o $outRelease
 if ($LASTEXITCODE -ne 0) { throw "WPF publish failed." }
 
-$finalExe = Join-Path $outRelease "ArkivSetup.exe"
+$verMatch = Select-String -Path "$Root\Arkiv.iss" -Pattern '#define AppVersion "([^"]+)"'
+$ver = if ($verMatch) { $verMatch.Matches[0].Groups[1].Value } else { "1.5.6" }
+$finalExe = Join-Path $Root "installer\ArkivSetup-$ver.exe"
+Copy-Item (Join-Path $outRelease "ArkivSetup.exe") $finalExe -Force
 Write-Host "`nBUILD SUCCEEDED: $finalExe" -ForegroundColor Green
 if ($Run) { Start-Process $finalExe }

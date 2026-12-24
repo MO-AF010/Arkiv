@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Arkiv Version
-      placeholder: e.g. v1.5.5
+      placeholder: e.g. v1.5.6
     validations:
       required: true
   - type: dropdown

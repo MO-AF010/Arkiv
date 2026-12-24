@@ -49,7 +49,7 @@ if (-not $cert) {
     $cert = New-SelfSignedCertificate -Type Custom -Subject $subject -KeyUsage DigitalSignature `
         -FriendlyName 'Arkiva' -CertStoreLocation Cert:\CurrentUser\My `
         -NotAfter (Get-Date).AddYears(10) `
-        -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+        -TextExtension @('2.5.29.37={text}1.3.6.1.5.6.7.3.3', '2.5.29.19={text}')
 }
 Export-Certificate    -Cert $cert -FilePath $cer | Out-Null
 Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pfxPass | Out-Null
