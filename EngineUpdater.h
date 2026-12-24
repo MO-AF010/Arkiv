@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <wx/wx.h>
+#include <wx/config.h>
 #include <wx/file.h>
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
@@ -13,6 +14,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #endif
+
 
 namespace ArkivCore {
 
