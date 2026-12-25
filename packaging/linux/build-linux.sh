@@ -3,7 +3,7 @@ set -e
 
 APP_NAME="arkiv"
 VERSION="$(grep -m1 'project(Arkiv VERSION' CMakeLists.txt | sed -E 's/.*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
-VERSION="${VERSION:-1.5.6}"
+VERSION="${VERSION:-1.6.0}"
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 PKG_DIR="installer/${APP_NAME}_${VERSION}_${ARCH}"
 PORTABLE_DIR="installer/Arkiv-${VERSION}-Linux-${ARCH}-Portable"

@@ -2,7 +2,7 @@
 set -e
 
 VERSION="$(grep -m1 'project(Arkiv VERSION' CMakeLists.txt | sed -E 's/.*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
-VERSION="${VERSION:-1.5.6}"
+VERSION="${VERSION:-1.6.0}"
 
 cmake -B build-macos -DCMAKE_BUILD_TYPE=Release
 cmake --build build-macos -j"$(sysctl -n hw.ncpu)"

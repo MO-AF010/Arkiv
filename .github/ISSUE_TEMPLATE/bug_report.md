@@ -9,4 +9,4 @@ A clear description of the issue.
 
 **Environment**
 - OS: Windows 11 / Linux / macOS
-- Arkiv Version: v1.5.6
+- Arkiv Version: v1.6.0

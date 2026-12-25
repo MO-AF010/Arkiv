@@ -61,7 +61,7 @@ if (!$iscc) { throw "ISCC.exe not found." }
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed." }
 
 $verMatch = Select-String -Path "$Root\Arkiv.iss" -Pattern '#define AppVersion "([^"]+)"'
-$ver = if ($verMatch) { $verMatch.Matches[0].Groups[1].Value } else { "1.5.6" }
+$ver = if ($verMatch) { $verMatch.Matches[0].Groups[1].Value } else { "1.6.0" }
 Copy-Item (Join-Path $Root "installer\ArkivSetup-$ver.exe") (Join-Path $Root "installer\ArkivSetupCore.exe") -Force
 
 Step "5/5: Publishing Final WPF Setup Executable..."
