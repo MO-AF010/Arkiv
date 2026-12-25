@@ -3,7 +3,7 @@ set -e
 
 APP_NAME="arkiv"
 VERSION="$(grep -m1 'project(Arkiv VERSION' CMakeLists.txt | sed -E 's/.*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
-VERSION="${VERSION:-1.6.0}"
+VERSION="${VERSION:-1.6.1}"
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 PKG_DIR="installer/${APP_NAME}_${VERSION}_${ARCH}"
 PORTABLE_DIR="installer/Arkiv-${VERSION}-Linux-${ARCH}-Portable"
@@ -13,6 +13,11 @@ cmake --build build-linux -j"$(nproc)"
 
 rm -rf "$PKG_DIR"
 DESTDIR="$(pwd)/$PKG_DIR" cmake --install build-linux
+
+mkdir -p "$PKG_DIR/usr/share/arkiv/Assets"
+if [ -d "Assets/png" ]; then
+    cp -r Assets/png "$PKG_DIR/usr/share/arkiv/Assets/"
+fi
 
 mkdir -p "$PKG_DIR/DEBIAN"
 cat > "$PKG_DIR/DEBIAN/control" <<EOF
@@ -48,5 +53,6 @@ tar -czf "${PORTABLE_DIR}.tar.gz" -C installer "Arkiv-${VERSION}-Linux-${ARCH}-P
 rm -rf "$PORTABLE_DIR"
 
 echo "Linux .deb & Portable packages created in installer/"
+
 
 

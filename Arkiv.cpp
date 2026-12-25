@@ -1171,7 +1171,6 @@ private:
         config.Write("DarkTheme", m_isDarkTheme);
         config.Write("OpenAfterExtract", m_chkOpenAfterExt ? m_chkOpenAfterExt->GetValue() : m_openAfterExt);
         config.Write("EcoMode", m_chkEcoMode ? m_chkEcoMode->GetValue() : ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
-        config.Write("EcoMode", m_chkEcoMode ? m_chkEcoMode->GetValue() : ArkivCore::AdaptiveEngine::IsGlobalEcoMode());
         if (!IsMaximized() && !IsIconized()) {
             wxSize sz = GetSize();
             config.Write("Width", (long)sz.GetWidth());
@@ -1179,16 +1178,17 @@ private:
         }
         config.Flush();
 
-        const wxString userDir = wxStandardPaths::Get().GetUserDataDir();
-        if (!wxDirExists(userDir)) {
-            wxFileName::Mkdir(userDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+        const wxString cfgDir = wxStandardPaths::Get().GetUserConfigDir() + wxFILE_SEP_PATH + "Arkiv";
+        if (!wxDirExists(cfgDir)) {
+            wxFileName::Mkdir(cfgDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
         }
-        wxFile langFile(userDir + wxFILE_SEP_PATH + "lang.cfg", wxFile::write);
+        wxFile langFile(cfgDir + wxFILE_SEP_PATH + "lang.cfg", wxFile::write);
         if (langFile.IsOpened()) {
             langFile.Write(wxString::Format("%d", m_langIdx));
             langFile.Close();
         }
     }
+
 
     FlatButton* CreateStyledButton(wxWindow* parent, wxWindowID id, const wxString& label, const wxColour& bg, const wxSize& size = wxSize(-1, 38)) {
         wxColour textCol = (bg == m_colBtnGray) ? (m_isDarkTheme ? *wxWHITE : wxColour(20, 23, 28)) : *wxWHITE;
@@ -1339,14 +1339,28 @@ private:
         m_topBar->SetBackgroundColour(m_colTopBlue);
 
         wxFileName exePath(wxStandardPaths::Get().GetExecutablePath());
-        wxString icoPath = exePath.GetPath() + "\\Assets\\windows\\arkiv.ico";
-        wxString pngPath = exePath.GetPath() + "\\Assets\\png\\arkiv-256.png";
+        const wxString baseDir = exePath.GetPath();
+#ifdef _WIN32
+        wxString icoPath = baseDir + "\\Assets\\windows\\arkiv.ico";
         if (wxFileExists(icoPath)) {
             SetIcon(wxIcon(icoPath, wxBITMAP_TYPE_ICO));
         }
+#endif
+
+        wxString pngPath;
+        const wxString pngCandidates[] = {
+            baseDir + "/Assets/png/arkiv-256.png",
+            baseDir + "/../share/arkiv/Assets/png/arkiv-256.png",
+            baseDir + "/../Resources/Assets/png/arkiv-256.png",
+            "/usr/share/arkiv/Assets/png/arkiv-256.png",
+            "/usr/share/icons/hicolor/256x256/apps/arkiv.png"
+        };
+        for (const auto& cand : pngCandidates) {
+            if (wxFileExists(cand)) { pngPath = cand; break; }
+        }
 
         wxBitmap logoBitmap;
-        if (wxFileExists(pngPath)) {
+        if (!pngPath.IsEmpty() && wxFileExists(pngPath)) {
             wxImage img(pngPath, wxBITMAP_TYPE_PNG);
             if (img.IsOk()) {
                 if (!GetIcon().IsOk()) {
@@ -1357,6 +1371,7 @@ private:
                 logoBitmap = wxBitmap(img);
             }
         }
+
 
         m_topBar->Bind(wxEVT_PAINT, [this, logoBitmap](wxPaintEvent&) {
             wxAutoBufferedPaintDC dc(m_topBar);
@@ -3732,8 +3747,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         m_batchExtractIndex = 0;
         m_txtExtFile->SetValue(path);
         wxFileName fn(path);
-        wxString dir = fn.GetPath();
-        if (!dir.EndsWith("\\")) dir += "\\";
+        wxString dir = fn.GetPathWithSep();
         m_txtExtDir->SetValue(dir + wxString(arkiv::ArchiveBaseName(path.ToStdWstring())));
         if (remember) AddRecentArchive(path);
         RefreshArchivePreview();
@@ -3765,6 +3779,7 @@ formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         }
         return false;
     }
+
 
     void SetExtractSourcesBatch(const wxArrayString& paths, bool remember) {
         wxArrayString filtered;
