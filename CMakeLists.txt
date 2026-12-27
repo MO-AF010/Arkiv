@@ -1,9 +1,9 @@
-cmake_minimum_required(VERSION 3.21)
+﻿cmake_minimum_required(VERSION 3.21)
 
 if(WIN32)
-    project(Arkiv VERSION 1.6.0 LANGUAGES CXX RC)
+    project(Arkiv VERSION 1.7.0 LANGUAGES CXX RC)
 else()
-    project(Arkiv VERSION 1.6.0 LANGUAGES CXX)
+    project(Arkiv VERSION 1.7.0 LANGUAGES CXX)
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -64,7 +64,7 @@ set(ARKIV_SOURCES
 
 if(WIN32)
     list(APPEND ARKIV_SOURCES Arkiv.rc)
-    add_executable(Arkiv WIN32 ${ARKIV_SOURCES})
+    add_executable(Arkiv WIN32 ${ARKIV_SOURCES}  "ArkivSession.h" "ArkivProgressDialog.h" "ArkivIntegrity.h" "ArkivPasswordSuite.h" "ArkivPowerTools.h")
     target_link_libraries(Arkiv PRIVATE
         ${ARKIV_WX_LIBS}
         ${ARKIV_ZSTD_LIB}
@@ -101,7 +101,7 @@ if(WIN32)
             ArkivShell.cpp
             ArkivFormats.h
             ArkivShell.def
-        )
+          "ArkivSession.h" "ArkivProgressDialog.h" "ArkivIntegrity.h" "ArkivPasswordSuite.h" "ArkivPowerTools.h")
         target_compile_features(ArkivShell PRIVATE cxx_std_17)
         target_link_libraries(ArkivShell PRIVATE shell32 shlwapi ole32)
         add_dependencies(Arkiv ArkivShell)

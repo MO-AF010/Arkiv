@@ -1,11 +1,11 @@
-<div align="center">
+﻿<div align="center">
   <img src="Assets/png/arkiv-256.png" alt="Arkiv Logo" width="110" height="110" />
   <h1>Arkiv</h1>
   <p><strong>Ultra-Fast, Native C++ Cross-Platform Archive Manager with Atomic Writes &amp; Multi-Layer Security Shield</strong></p>
-  <p><kbd>Release v1.6.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
+  <p><kbd>Release v1.7.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 Languages · Arabic RTL</kbd> &nbsp; <kbd>Zero Ads</kbd></p>
   <p>
     <a href="https://github.com/MO-AF010/Arkiv/actions/workflows/ci.yml"><img src="https://github.com/MO-AF010/Arkiv/actions/workflows/ci.yml/badge.svg" alt="Arkiv CI" /></a>
-    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>Latest Release: v1.6.0</kbd></a>
+    <a href="https://github.com/MO-AF010/Arkiv/releases/latest"><kbd>Latest Release: v1.7.0</kbd></a>
     <a href="https://mo-af010.github.io/Arkiv/"><kbd>Official Website</kbd></a>
   </p>
   <p>
@@ -130,6 +130,6 @@ powershell -ExecutionPolicy Bypass -File .\Build-Installer.ps1
 - Licensed under [LICENSE](LICENSE) | Third-part
 y notices in [ATTRIBUTION.md](ATTRIBUTION.md).
 
-## What's New in v1.6.0
+## What's New in v1.7.0
 - **In-Archive Live Search:** Instant real-time file and extension filtering inside large archives without extracting.
 - **Mutual Archive Format Converter:** Batch convert archives between 7Z, 7Z+Zstd, ZIP, TAR.ZST, TAR, and WIM with integrity verification and optional secure wipe.
