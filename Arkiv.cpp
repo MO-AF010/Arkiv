@@ -234,12 +234,13 @@ static wxString FormatWithCommas(unsigned long long n) {
 
 
 
+#include <atomic>
+static std::atomic_bool g_cancel7zRequested{ false };
+
 #ifdef _WIN32
 #include <mutex>
-#include <atomic>
 static std::mutex g_active7zMtx;
 static HANDLE g_active7zProcess = nullptr;
-static std::atomic_bool g_cancel7zRequested{ false };
 
 static bool SetActive7zProcessPaused(bool pause) {
     std::lock_guard<std::mutex> lk(g_active7zMtx);
