@@ -278,7 +278,7 @@ public:
             DWORD count = 0;
             if (items) items->GetCount(&count);
             if (count == 1 && GetItemPath(items, 0, path)) {
-                title = std::wstring(kExtractToPrefix[idx]) + arkiv::ArchiveBaseName(path) + L"\\\"";
+                title = std::wstring(kExtractToPrefix[idx]) + L"\u200E" + arkiv::ArchiveBaseName(path) + L"\u200E\"";
             }
             else {
                 title = kExtractSeparate[idx];
@@ -296,8 +296,7 @@ public:
             break;
         }
         return SHStrDupW(title.c_str(), ppszName);
-    }
-
+}
 
 
     IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* ppszIcon) override {
