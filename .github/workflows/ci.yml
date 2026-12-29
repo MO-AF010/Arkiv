@@ -51,10 +51,11 @@ jobs:
   build-macos:
     name: macOS (Clang)
     runs-on: macos-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - name: Install Dependencies
-        run: brew install cmake wxwidgets zstd sevenzip
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install cmake wxwidgets zstd sevenzip
       - name: Build Arkiv (macOS)
         run: |
           cmake -B build-macos -DCMAKE_BUILD_TYPE=Release

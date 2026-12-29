@@ -34,10 +34,11 @@ jobs:
   build-macos:
     needs: build-linux
     runs-on: macos-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - name: Install Dependencies
-        run: brew install cmake wxwidgets zstd sevenzip
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install cmake wxwidgets zstd sevenzip
       - name: Build macOS Packages
         run: |
           perl -pi -e 's/\r$//' packaging/macos/build-macos.sh
@@ -51,4 +52,3 @@ jobs:
           files: |
             installer/*.dmg
             installer/*macOS-Portable.zip
-
