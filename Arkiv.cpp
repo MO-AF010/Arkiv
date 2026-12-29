@@ -2498,7 +2498,7 @@ void UpdateExtractButtonLabel() {
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.7.0";
+        const wxString currentVer = "1.7.1";
         wxDialog dlg(this, wxID_ANY, Tr("‫تحديث Arkiv‬", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2845,7 +2845,7 @@ void UpdateExtractButtonLabel() {
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.7.0") : wxString("Version: 1.7.0"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.7.1") : wxString("Version: 1.7.1"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();

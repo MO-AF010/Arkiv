@@ -7,7 +7,7 @@
 ; ============================================================
 
 #define AppName "Arkiv"
-#define AppVersion "1.7.0"
+#define AppVersion "1.7.1"
 #define AppPublisher "Arkiv"
 #define AppExe "Arkiv.exe"
 #define BuildDir "out\build\x64-release"
