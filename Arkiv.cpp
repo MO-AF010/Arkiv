@@ -6827,11 +6827,14 @@ void UpdateExtractButtonLabel() {
                 SetTaskbarProgress(0, false);
 
                 if (wasCancelled) {
+#ifdef _WIN32
                     g_cancel7zRequested.store(false);
+#endif
                     m_batchCancelRequested.store(false);
                     SetStatusMessage(Tr("تم إلغاء العملية.", "Operation cancelled."), true);
                     return;
                 }
+
 
                 if (convertedCount == total && total > 0) {
                     SetStatusMessage(Tr("اكتمل التحويل الشامل بنجاح 100%!", "Mutual format conversion completed 100%!"), true);
