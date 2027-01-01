@@ -1222,9 +1222,10 @@ private:
             }
         }
     }
-#endif
+    #endif
 
     static void EnsureDefaultAssociations() {
+#ifdef _WIN32
         const wxString exe = wxStandardPaths::Get().GetExecutablePath();
         // Current user first (always writable and takes precedence), then machine
         // registration if elevated. Failures on HKLM are ignored.
@@ -1233,6 +1234,8 @@ private:
 
         // Refresh Explorer icon cache immediately and synchronously.
         SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+#else
+        // Windows registry associations are not used on Linux/macOS.
 #endif
     }
 
