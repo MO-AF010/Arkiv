@@ -14,7 +14,10 @@ public:
             const wxArrayString args = argv.GetArguments();
             if (args.GetCount() >= 3 && args.Item(1) == "--apply-engine-update") {
                 wxString err;
-                const bool ok = ArkivCore::EngineUpdater::ApplyVerifiedEngineFiles(args.Item(2), err);
+                const wxString expectedExeHash = args.GetCount() >= 4 ? args.Item(3) : wxString();
+                const wxString expectedDllHash = args.GetCount() >= 5 ? args.Item(4) : wxString();
+                const bool ok = ArkivCore::EngineUpdater::ApplyVerifiedEngineFiles(
+                    args.Item(2), err, expectedExeHash, expectedDllHash);
                 ExitProcess(ok ? 0u : 1u);
             }
         }

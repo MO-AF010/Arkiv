@@ -27,10 +27,182 @@ namespace ArkivCore {
         wxString localVersion;
         wxString latestVersion;
         wxString downloadUrl;
+        wxString assetName;
+        wxString sha256;
+    };
+
+    struct GithubReleaseAsset {
+        wxString name;
+        wxString url;
+        wxString sha256;
     };
 
     class EngineUpdater {
     public:
+        static constexpr const wchar_t* kTrustedEngineReleasePrefix =
+            L"https://github.com/mcmilk/7-Zip-zstd/releases/";
+        // Official 7-Zip-zstd repository canonical location (mcmilk repo transferred to 7-Zip-ZS).
+        static constexpr const wchar_t* kTrustedEngineReleasePrefixCanonical =
+            L"https://github.com/7-Zip-ZS/7-Zip-zstd/releases/";
+        static constexpr const wchar_t* kTrustedAppReleasePrefix =
+            L"https://github.com/MO-AF010/Arkiv/releases/download/";
+
+        static bool IsTrustedEngineDownloadUrl(const wxString& url) {
+            return ArkivSecurity::IsTrustedDownloadUrl(url, kTrustedEngineReleasePrefix) ||
+                ArkivSecurity::IsTrustedDownloadUrl(url, kTrustedEngineReleasePrefixCanonical);
+        }
+
+        // Parses a JSON string literal starting at or after valuePos, decoding escapes.
+        static bool JsonExtractStringAt(const std::string& json, size_t valuePos,
+            std::string& out, size_t* outNext = nullptr) {
+            size_t pos = valuePos;
+            while (pos < json.size() &&
+                (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n')) {
+                ++pos;
+            }
+            if (pos >= json.size() || json[pos] != '"') return false;
+            ++pos;
+            std::string result;
+            auto appendUtf8 = [&result](unsigned int cp) {
+                if (cp < 0x80) {
+                    result.push_back(static_cast<char>(cp));
+                }
+                else if (cp < 0x800) {
+                    result.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+                    result.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+                }
+                else if (cp < 0x10000) {
+                    result.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+                    result.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                    result.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+                }
+                else {
+                    result.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+                    result.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+                    result.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                    result.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+                }
+                };
+            auto parseHex4 = [&json](size_t at, unsigned int& outVal) -> bool {
+                if (at + 4 > json.size()) return false;
+                unsigned int v = 0;
+                for (size_t k = 0; k < 4; ++k) {
+                    const char h = json[at + k];
+                    unsigned int d = 0;
+                    if (h >= '0' && h <= '9') d = static_cast<unsigned int>(h - '0');
+                    else if (h >= 'a' && h <= 'f') d = static_cast<unsigned int>(h - 'a' + 10);
+                    else if (h >= 'A' && h <= 'F') d = static_cast<unsigned int>(h - 'A' + 10);
+                    else return false;
+                    v = (v << 4) | d;
+                }
+                outVal = v;
+                return true;
+                };
+
+            while (pos < json.size()) {
+                const char c = json[pos++];
+                if (c == '"') {
+                    out = result;
+                    if (outNext) *outNext = pos;
+                    return true;
+                }
+                if (c == '\\' && pos < json.size()) {
+                    const char e = json[pos++];
+                    switch (e) {
+                    case '"': result.push_back('"'); break;
+                    case '\\': result.push_back('\\'); break;
+                    case '/': result.push_back('/'); break;
+                    case 'b': result.push_back('\b'); break;
+                    case 'f': result.push_back('\f'); break;
+                    case 'n': result.push_back('\n'); break;
+                    case 'r': result.push_back('\r'); break;
+                    case 't': result.push_back('\t'); break;
+                    case 'u': {
+                        unsigned int cp = 0;
+                        if (parseHex4(pos, cp)) {
+                            pos += 4;
+                            if (cp >= 0xD800 && cp <= 0xDBFF && pos + 6 <= json.size() &&
+                                json[pos] == '\\' && json[pos + 1] == 'u') {
+                                unsigned int low = 0;
+                                if (parseHex4(pos + 2, low) && low >= 0xDC00 && low <= 0xDFFF) {
+                                    pos += 6;
+                                    cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                                }
+                            }
+                            appendUtf8(cp);
+                        }
+                        break;
+                    }
+                    default: result.push_back(e); break;
+                    }
+                }
+                else {
+                    result.push_back(c);
+                }
+            }
+            return false;
+        }
+
+        // Extracts a top-level (or first matching) string field by key name.
+        static bool JsonExtractStringByKey(const std::string& json, const std::string& key,
+            std::string& out, size_t searchFrom = 0) {
+            const std::string quoted = "\"" + key + "\"";
+            const size_t keyPos = json.find(quoted, searchFrom);
+            if (keyPos == std::string::npos) return false;
+            const size_t colon = json.find(':', keyPos + quoted.size());
+            if (colon == std::string::npos) return false;
+            return JsonExtractStringAt(json, colon + 1, out);
+        }
+
+        // Parses release assets (name / browser_download_url / digest) from GitHub release JSON.
+        static std::vector<GithubReleaseAsset> ParseGithubAssets(const std::string& json) {
+            std::vector<GithubReleaseAsset> assets;
+            const std::string urlKey = "\"browser_download_url\"";
+            size_t pos = 0;
+            size_t blockStart = 0;
+            const size_t assetsPos = json.find("\"assets\"");
+            if (assetsPos != std::string::npos) blockStart = assetsPos;
+
+            while ((pos = json.find(urlKey, pos)) != std::string::npos) {
+                const size_t colon = json.find(':', pos + urlKey.size());
+                if (colon == std::string::npos) break;
+                std::string urlRaw;
+                size_t afterUrl = 0;
+                if (!JsonExtractStringAt(json, colon + 1, urlRaw, &afterUrl)) {
+                    pos = colon + 1;
+                    continue;
+                }
+
+                GithubReleaseAsset asset;
+                asset.url = wxString::FromUTF8(urlRaw);
+
+                const size_t namePos = json.rfind("\"name\"", pos);
+                if (namePos != std::string::npos && namePos >= blockStart) {
+                    const size_t nameColon = json.find(':', namePos + 6);
+                    std::string nameRaw;
+                    if (nameColon != std::string::npos &&
+                        JsonExtractStringAt(json, nameColon + 1, nameRaw)) {
+                        asset.name = wxString::FromUTF8(nameRaw);
+                    }
+                }
+
+                const size_t digestPos = json.rfind("\"digest\"", pos);
+                if (digestPos != std::string::npos && digestPos >= blockStart) {
+                    const size_t digestColon = json.find(':', digestPos + 8);
+                    std::string digestRaw;
+                    if (digestColon != std::string::npos &&
+                        JsonExtractStringAt(json, digestColon + 1, digestRaw)) {
+                        asset.sha256 = ArkivSecurity::NormalizeSha256(wxString::FromUTF8(digestRaw));
+                    }
+                }
+
+                assets.push_back(asset);
+                blockStart = afterUrl;
+                pos = afterUrl;
+            }
+            return assets;
+        }
+
         static wxString GetAssetsDir() {
             const wxString appDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
             return appDir + wxFILE_SEP_PATH + "Assets";
@@ -125,27 +297,40 @@ namespace ArkivCore {
                 return info;
             }
 
-            size_t tagPos = json.find("\"tag_name\"");
-            if (tagPos != std::string::npos) {
-                size_t q1 = json.find('"', json.find(':', tagPos) + 1);
-                size_t q2 = json.find('"', q1 + 1);
-                if (q1 != std::string::npos && q2 != std::string::npos) {
-                    info.latestVersion = wxString::FromUTF8(json.substr(q1 + 1, q2 - q1 - 1));
-                }
+            std::string tagRaw;
+            if (JsonExtractStringByKey(json, "tag_name", tagRaw)) {
+                info.latestVersion = wxString::FromUTF8(tagRaw);
+            }
+            std::string bodyRaw;
+            wxString releaseNotes;
+            if (JsonExtractStringByKey(json, "body", bodyRaw)) {
+                releaseNotes = wxString::FromUTF8(bodyRaw);
             }
 
-            size_t pos = 0;
-            while ((pos = json.find("\"browser_download_url\"", pos)) != std::string::npos) {
-                size_t q1 = json.find('"', json.find(':', pos) + 1);
-                size_t q2 = json.find('"', q1 + 1);
-                if (q1 == std::string::npos || q2 == std::string::npos) break;
-                wxString url = wxString::FromUTF8(json.substr(q1 + 1, q2 - q1 - 1));
-                wxString low = url.Lower();
-                if (low.Contains("x64") && (low.EndsWith(".exe") || low.EndsWith(".7z")) && !low.Contains("arm")) {
-                    info.downloadUrl = url;
-                    break;
+            const auto assets = ParseGithubAssets(json);
+            auto pickEngineAsset = [&](bool allowNdm) -> const GithubReleaseAsset* {
+                for (const auto& asset : assets) {
+                    const wxString lowUrl = asset.url.Lower();
+                    const wxString lowName = asset.name.Lower();
+                    if (!IsTrustedEngineDownloadUrl(asset.url)) continue;
+                    const bool isArchive = lowUrl.EndsWith(".exe") || lowUrl.EndsWith(".7z");
+                    if (!isArchive || !lowName.Contains("x64") || lowName.Contains("arm")) continue;
+                    if (!lowName.Contains("zstd")) continue;
+                    if (!allowNdm && lowName.Contains("ndm")) continue;
+                    return &asset;
                 }
-                pos = q2 + 1;
+                return nullptr;
+                };
+
+            const GithubReleaseAsset* chosen = pickEngineAsset(false);
+            if (!chosen) chosen = pickEngineAsset(true);
+            if (chosen) {
+                info.downloadUrl = chosen->url;
+                info.assetName = chosen->name;
+                info.sha256 = chosen->sha256;
+                if (info.sha256.IsEmpty()) {
+                    info.sha256 = ArkivSecurity::ExtractSha256FromReleaseNotes(releaseNotes, chosen->name);
+                }
             }
 
             if (!info.downloadUrl.IsEmpty() && !info.latestVersion.IsEmpty()) {
@@ -265,8 +450,11 @@ namespace ArkivCore {
 #endif
         }
 
-        // Executed inside an elevated Arkiv.exe process (--apply-engine-update "<extractDir>").
-        static bool ApplyVerifiedEngineFiles(const wxString& extractDir, wxString& outError) {
+        // Executed inside an elevated Arkiv.exe process
+        // (--apply-engine-update "<extractDir>" "<exeSha256>" "<dllSha256>").
+        static bool ApplyVerifiedEngineFiles(const wxString& extractDir, wxString& outError,
+            const wxString& expectedExeSha256 = wxString(),
+            const wxString& expectedDllSha256 = wxString()) {
 #ifdef _WIN32
             const wxString newExe = extractDir + "\\7z.exe";
             const wxString newDll = extractDir + "\\7z.dll";
@@ -275,25 +463,51 @@ namespace ArkivCore {
                 return false;
             }
 
-            wxString trustError;
-            if (!ArkivSecurity::VerifyAuthenticodeSignature(newExe, trustError)) {
-                outError = "Invalid engine executable signature: " + trustError;
+            wxString peError;
+            if (!ArkivSecurity::HasValidPeHeader(newExe, peError)) {
+                outError = "Invalid engine executable (PE): " + peError;
                 return false;
             }
-            if (!ArkivSecurity::VerifyAuthenticodeSignature(newDll, trustError)) {
-                outError = "Invalid engine library signature: " + trustError;
+            if (!ArkivSecurity::HasValidPeHeader(newDll, peError)) {
+                outError = "Invalid engine library (PE): " + peError;
                 return false;
+            }
+
+            if (!expectedExeSha256.IsEmpty() || !expectedDllSha256.IsEmpty()) {
+                const wxString actualExe = ArkivSecurity::ComputeFileSha256(newExe);
+                const wxString actualDll = ArkivSecurity::ComputeFileSha256(newDll);
+                if (actualExe.IsEmpty() || actualDll.IsEmpty()) {
+                    outError = "Security verification failed: unable to hash extracted engine files.";
+                    return false;
+                }
+                if (!expectedExeSha256.IsEmpty() &&
+                    !ArkivSecurity::Sha256Equals(actualExe, expectedExeSha256)) {
+                    outError = "Security verification failed: engine executable SHA-256 mismatch.";
+                    return false;
+                }
+                if (!expectedDllSha256.IsEmpty() &&
+                    !ArkivSecurity::Sha256Equals(actualDll, expectedDllSha256)) {
+                    outError = "Security verification failed: engine library SHA-256 mismatch.";
+                    return false;
+                }
             }
             return TrySwapEngineFiles(newExe, newDll, outError);
 #else
-            (void)extractDir;
+            (void)extractDir; (void)expectedExeSha256; (void)expectedDllSha256;
             outError = "Automatic engine update is only supported on Windows.";
             return false;
 #endif
         }
 
-        static bool InstallEngineUpdateAtomic(const wxString& downloadUrl, std::shared_ptr<std::atomic_bool> alive, wxString& outError) {
+        static bool InstallEngineUpdateAtomic(const wxString& downloadUrl,
+            std::shared_ptr<std::atomic_bool> alive, wxString& outError,
+            const wxString& expectedSha256 = wxString()) {
 #ifdef _WIN32
+            if (!IsTrustedEngineDownloadUrl(downloadUrl)) {
+                outError = "Security verification failed: untrusted engine download URL.";
+                return false;
+            }
+
             const wxString assetsDir = GetAssetsDir();
             const wxString curExe = assetsDir + "\\7z.exe";
             if (!wxFileExists(curExe)) {
@@ -314,6 +528,22 @@ namespace ArkivCore {
                 outError = "Failed to download 7-Zip-zstd package.";
                 return false;
             }
+            if (!wxFileExists(pkgPath) || wxFileName::GetSize(pkgPath) <= 0) {
+                wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+                outError = "Downloaded engine package is empty.";
+                return false;
+            }
+
+            if (!expectedSha256.IsEmpty()) {
+                const wxString normalizedExpected = ArkivSecurity::NormalizeSha256(expectedSha256);
+                const wxString actualHash = ArkivSecurity::ComputeFileSha256(pkgPath);
+                if (normalizedExpected.IsEmpty() || actualHash.IsEmpty() ||
+                    !ArkivSecurity::Sha256Equals(actualHash, normalizedExpected)) {
+                    wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+                    outError = "Security verification failed: downloaded engine package SHA-256 mismatch.";
+                    return false;
+                }
+            }
 
             wxString extCmd = "\"" + curExe + "\" e \"" + pkgPath + "\" -o\"" + extractDir + "\" 7z.exe 7z.dll -r -y";
             long extRc = wxExecute(extCmd, wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE);
@@ -326,12 +556,18 @@ namespace ArkivCore {
                 return false;
             }
 
-            // Never execute an extracted update payload before verifying its signature.
-            wxString trustError;
-            if (!ArkivSecurity::VerifyAuthenticodeSignature(newExe, trustError) ||
-                !ArkivSecurity::VerifyAuthenticodeSignature(newDll, trustError)) {
+            // 7-Zip-zstd official binaries are not Authenticode-signed. Validate the
+            // downloaded package hash (when published), then verify both extracted
+            // files are non-empty, structurally valid PE images before executing them.
+            wxString peError;
+            if (!ArkivSecurity::HasValidPeHeader(newExe, peError)) {
                 wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
-                outError = "Security verification failed: " + trustError;
+                outError = "Security verification failed: invalid engine executable PE header (" + peError + ").";
+                return false;
+            }
+            if (!ArkivSecurity::HasValidPeHeader(newDll, peError)) {
+                wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+                outError = "Security verification failed: invalid engine library PE header (" + peError + ").";
                 return false;
             }
 
@@ -355,10 +591,19 @@ namespace ArkivCore {
                 return true;
             }
 
+            const wxString newExeHash = ArkivSecurity::ComputeFileSha256(newExe);
+            const wxString newDllHash = ArkivSecurity::ComputeFileSha256(newDll);
+            if (newExeHash.IsEmpty() || newDllHash.IsEmpty()) {
+                wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+                outError = "Security verification failed: unable to hash extracted engine files.";
+                return false;
+            }
+
             // Destination is not writable by the current user (e.g. Program Files):
             // re-launch this executable elevated and let it perform the verified swap.
             const wxString selfExe = wxStandardPaths::Get().GetExecutablePath();
-            wxString params = "--apply-engine-update \"" + extractDir + "\"";
+            wxString params = "--apply-engine-update \"" + extractDir + "\" \"" +
+                newExeHash + "\" \"" + newDllHash + "\"";
             std::vector<wchar_t> paramsBuf(params.wc_str(), params.wc_str() + params.length());
             paramsBuf.push_back(L'\0');
 
@@ -387,7 +632,7 @@ namespace ArkivCore {
             }
             return true;
 #else
-            (void)downloadUrl; (void)alive;
+            (void)downloadUrl; (void)alive; (void)expectedSha256;
             outError = "Automatic engine update is only supported on Windows.";
             return false;
 #endif

@@ -2872,6 +2872,7 @@ void UpdateExtractButtonLabel() {
 
         auto aliveDlg = std::make_shared<std::atomic_bool>(true);
         wxString downloadUrl;
+        wxString expectedHash;
 
         btnClose->Bind(wxEVT_BUTTON, [aliveDlg, &dlg](wxCommandEvent&) {
             aliveDlg->store(false);
@@ -2893,7 +2894,8 @@ void UpdateExtractButtonLabel() {
                 wxString err;
                 bool updated = false;
                 if (info.updateAvailable && !info.downloadUrl.IsEmpty()) {
-                    updated = ArkivCore::EngineUpdater::InstallEngineUpdateAtomic(info.downloadUrl, aliveDlg, err);
+                    updated = ArkivCore::EngineUpdater::InstallEngineUpdateAtomic(
+                        info.downloadUrl, aliveDlg, err, info.sha256);
                 }
                 wxTheApp->CallAfter([this, aliveDlg, btnEngineUpdate, lblMsg, gauge, panel, info, updated, err]() {
                     if (!aliveDlg->load()) return;
@@ -2952,7 +2954,7 @@ void UpdateExtractButtonLabel() {
 
 
 #ifdef _WIN32
-        btnInstall->Bind(wxEVT_BUTTON, [this, aliveDlg, &downloadUrl, btnInstall, lblMsg, gauge, panel, &dlg](wxCommandEvent&) {
+        btnInstall->Bind(wxEVT_BUTTON, [this, aliveDlg, &downloadUrl, &expectedHash, btnInstall, lblMsg, gauge, panel, &dlg](wxCommandEvent&) {
             if (downloadUrl.IsEmpty()) return;
             btnInstall->Hide();
             lblMsg->SetLabel(Tr("جاري تحميل التحديث...", "Downloading update..."));
@@ -2960,7 +2962,8 @@ void UpdateExtractButtonLabel() {
             panel->Layout();
 
             const wxString urlCopy = downloadUrl;
-            std::thread([this, aliveDlg, urlCopy, gauge, lblMsg, panel, &dlg]() {
+            const wxString expectedHashCopy = expectedHash;
+            std::thread([this, aliveDlg, urlCopy, expectedHashCopy, gauge, lblMsg, panel, &dlg]() {
                 URL_COMPONENTSW uc{};
                 uc.dwStructSize = sizeof(uc);
                 std::vector<wchar_t> host(256, L'\0');
@@ -2971,12 +2974,14 @@ void UpdateExtractButtonLabel() {
                 uc.dwUrlPathLength = (DWORD)path.size();
 
                 bool ok = false;
+                bool securityInvalid = !ArkivSecurity::IsTrustedDownloadUrl(
+                    urlCopy, ArkivCore::EngineUpdater::kTrustedAppReleasePrefix);
                 const wxString setupPath = wxFileName::GetTempDir() +
                     wxString::Format("\\ArkivSetupUpdate-%lu-%llu.exe",
                         static_cast<unsigned long>(GetCurrentProcessId()),
                         static_cast<unsigned long long>(wxGetUTCTimeMillis().GetValue()));
 
-                if (WinHttpCrackUrl(urlCopy.wc_str(), 0, 0, &uc)) {
+                if (!securityInvalid && WinHttpCrackUrl(urlCopy.wc_str(), 0, 0, &uc)) {
                     HINTERNET hSession = WinHttpOpen(L"Arkiv-Updater/1.4", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
                     if (hSession) {
                         DWORD secProto = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | 0x00002000;
@@ -3025,12 +3030,24 @@ void UpdateExtractButtonLabel() {
                     }
                 }
 
-                bool signatureInvalid = false;
                 if (ok && wxFileExists(setupPath)) {
-                    wxString trustError;
-                    if (!ArkivSecurity::VerifyAuthenticodeSignature(setupPath, trustError)) {
+                    // Verify the downloaded installer: trusted GitHub release URL was
+                    // enforced above; accept either a matching published SHA-256 digest
+                    // or a valid Authenticode signature, plus a structurally valid PE.
+                    wxString peError;
+                    bool verified = ArkivSecurity::HasValidPeHeader(setupPath, peError);
+                    if (verified && !expectedHashCopy.IsEmpty()) {
+                        const wxString actualHash = ArkivSecurity::ComputeFileSha256(setupPath);
+                        verified = !actualHash.IsEmpty() &&
+                            ArkivSecurity::Sha256Equals(actualHash, expectedHashCopy);
+                    }
+                    else if (verified) {
+                        wxString trustError;
+                        verified = ArkivSecurity::VerifyAuthenticodeSignature(setupPath, trustError);
+                    }
+                    if (!verified) {
                         ok = false;
-                        signatureInvalid = true;
+                        securityInvalid = true;
                         wxRemoveFile(setupPath);
                     }
                 }
@@ -3038,7 +3055,7 @@ void UpdateExtractButtonLabel() {
                     wxRemoveFile(setupPath);
                 }
 
-                wxTheApp->CallAfter([this, aliveDlg, ok, signatureInvalid, setupPath, gauge, lblMsg, panel, &dlg]() {
+                wxTheApp->CallAfter([this, aliveDlg, ok, securityInvalid, setupPath, gauge, lblMsg, panel, &dlg]() {
                     if (!aliveDlg->load()) return;
                     if (ok && wxFileExists(setupPath)) {
                         lblMsg->SetLabel(Tr("جاري تشغيل المثبّت لتحديث Arkiv...", "Launching installer to update Arkiv..."));
@@ -3052,40 +3069,56 @@ void UpdateExtractButtonLabel() {
                         Close();
                     }
                     else {
-                        lblMsg->SetLabel(signatureInvalid ? Tr("فشل التحقق من التوقيع الرقمي للتحديث. لم يتم تثبيت التحديث.", "Update digital signature verification failed. The update was not installed.") : Tr("تعذر تحميل التحديث. تحقق من الاتصال بالإنترنت.", "Could not download the update. Check your internet connection."));
+                        lblMsg->SetLabel(securityInvalid ? Tr("فشل التحقق من سلامة التحديث. لم يتم تثبيت التحديث.", "Update integrity verification failed. The update was not installed.") : Tr("تعذر تحميل التحديث. تحقق من الاتصال بالإنترنت.", "Could not download the update. Check your internet connection."));
                         panel->Layout();
                     }
                     });
                 }).detach();
             });
 
-        std::thread([this, aliveDlg, currentVer, &downloadUrl, btnInstall, lblMsg, gauge, panel]() {
+        std::thread([this, aliveDlg, currentVer, &downloadUrl, &expectedHash, btnInstall, lblMsg, gauge, panel]() {
             std::string json;
-            wxString latestTag, foundUrl;
+            wxString latestTag, foundUrl, foundHash;
             if (ArkivCore::EngineUpdater::FetchGithubLatest(L"/repos/MO-AF010/Arkiv/releases/latest", json)) {
-                size_t tagPos = json.find("\"tag_name\"");
-                if (tagPos != std::string::npos) {
-                    size_t q1 = json.find('"', json.find(':', tagPos) + 1);
-                    size_t q2 = json.find('"', q1 + 1);
-                    if (q1 != std::string::npos && q2 != std::string::npos) {
-                        latestTag = wxString::FromUTF8(json.substr(q1 + 1, q2 - q1 - 1));
-                    }
+                std::string tagRaw;
+                if (ArkivCore::EngineUpdater::JsonExtractStringByKey(json, "tag_name", tagRaw)) {
+                    latestTag = wxString::FromUTF8(tagRaw);
                 }
-                size_t pos = 0;
-                while ((pos = json.find("\"browser_download_url\"", pos)) != std::string::npos) {
-                    size_t q1 = json.find('"', json.find(':', pos) + 1);
-                    size_t q2 = json.find('"', q1 + 1);
-                    if (q1 == std::string::npos || q2 == std::string::npos) break;
-                    wxString url = wxString::FromUTF8(json.substr(q1 + 1, q2 - q1 - 1));
-                    if (url.Lower().EndsWith(".exe")) {
-                        foundUrl = url;
+                std::string bodyRaw;
+                wxString releaseNotes;
+                if (ArkivCore::EngineUpdater::JsonExtractStringByKey(json, "body", bodyRaw)) {
+                    releaseNotes = wxString::FromUTF8(bodyRaw);
+                }
+
+                const auto assets = ArkivCore::EngineUpdater::ParseGithubAssets(json);
+                const ArkivCore::GithubReleaseAsset* chosen = nullptr;
+                for (const auto& asset : assets) {
+                    const wxString nameLower = asset.name.Lower();
+                    if (!nameLower.StartsWith("arkivsetup") || !nameLower.EndsWith(".exe")) continue;
+                    if (!ArkivSecurity::IsTrustedDownloadUrl(
+                        asset.url, ArkivCore::EngineUpdater::kTrustedAppReleasePrefix)) continue;
+                    chosen = &asset;
+                    break;
+                }
+                if (!chosen) {
+                    for (const auto& asset : assets) {
+                        if (!asset.url.Lower().EndsWith(".exe")) continue;
+                        if (!ArkivSecurity::IsTrustedDownloadUrl(
+                            asset.url, ArkivCore::EngineUpdater::kTrustedAppReleasePrefix)) continue;
+                        chosen = &asset;
                         break;
                     }
-                    pos = q2 + 1;
+                }
+                if (chosen) {
+                    foundUrl = chosen->url;
+                    foundHash = chosen->sha256;
+                    if (foundHash.IsEmpty()) {
+                        foundHash = ArkivSecurity::ExtractSha256FromReleaseNotes(releaseNotes, chosen->name);
+                    }
                 }
             }
 
-            wxTheApp->CallAfter([this, aliveDlg, currentVer, latestTag, foundUrl, &downloadUrl, btnInstall, lblMsg, gauge, panel]() {
+            wxTheApp->CallAfter([this, aliveDlg, currentVer, latestTag, foundUrl, foundHash, &downloadUrl, &expectedHash, btnInstall, lblMsg, gauge, panel]() {
                 if (!aliveDlg->load()) return;
                 gauge->SetValue(100);
                 wxString cleanTag = latestTag;
@@ -3106,6 +3139,7 @@ void UpdateExtractButtonLabel() {
 
                 if (!cleanTag.IsEmpty() && !foundUrl.IsEmpty() && isRemoteNewer) {
                     downloadUrl = foundUrl;
+                    expectedHash = foundHash;
                     lblMsg->SetLabel(wxString::Format(Tr("يوجد تحديث جديد (%s)!", "New update available (%s)!"), latestTag));
                     btnInstall->Show();
                 }
