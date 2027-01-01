@@ -1,2 +1,20 @@
 ﻿#define IDI_ICON1 101
 IDI_ICON1 ICON "Assets\\windows\\arkiv.ico"
+
+// أيقونات صيغ الملفات الـ 12 (File Associations)
+102 ICON "Assets\\filetypes\\ico\\zip.ico"
+103 ICON "Assets\\filetypes\\ico\\7z.ico"
+104 ICON "Assets\\filetypes\\ico\\rar.ico"
+105 ICON "Assets\\filetypes\\ico\\tar.ico"
+106 ICON "Assets\\filetypes\\ico\\gz.ico"
+107 ICON "Assets\\filetypes\\ico\\xz.ico"
+108 ICON "Assets\\filetypes\\ico\\bz2.ico"
+109 ICON "Assets\\filetypes\\ico\\zst.ico"
+110 ICON "Assets\\filetypes\\ico\\tgz.ico"
+111 ICON "Assets\\filetypes\\ico\\iso.ico"
+112 ICON "Assets\\filetypes\\ico\\cab.ico"
+113 ICON "Assets\\filetypes\\ico\\arc.ico"
+
+// شعار الشريط العلوي النظيف (بدون شارة Arkiv السفلية)
+201 RCDATA "Assets\\ui\\header_logo@2x.png"
+

@@ -191,42 +191,43 @@ private:
     void OnPaint(wxPaintEvent&) {
         wxAutoBufferedPaintDC dc(this);
         wxSize sz = GetClientSize();
+        const bool isActive = (m_bg.Red() > 30 || m_bg.Green() > 95);
 
         if (m_isTopTab) {
             std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
             if (gc) {
                 gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
-                wxGraphicsBrush barBg = gc->CreateLinearGradientBrush(
-                    0, -11.0, 0, 53.0,
-                    wxColour(18, 108, 245), wxColour(4, 66, 196));
+
+                // مطابقة خلفية الشريط العلوي تماماً بناءً على إحداثيات الزر داخل m_topBar
+                double parentW = GetParent() ? (double)GetParent()->GetClientSize().GetWidth() : 800.0;
+                double offsetX = (double)GetPosition().x;
+                wxGraphicsGradientStops barStops(wxColour(24, 78, 196), wxColour(37, 99, 235));
+                wxGraphicsBrush barBg = gc->CreateLinearGradientBrush(-offsetX, 0.0, parentW - offsetX, 0.0, barStops);
                 gc->SetBrush(barBg);
                 gc->SetPen(*wxTRANSPARENT_PEN);
                 gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
 
-                const bool isActive = (m_bg.Red() > 30 || m_bg.Green() > 95);
-                const double rad = 11.0;
+                const double rad = 10.0;
 
-                // ظل سفلي ناعم للزر
-                gc->SetBrush(wxBrush(wxColour(2, 32, 110, isActive ? 95 : 55)));
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->DrawRoundedRectangle(1.0, 2.0, sz.GetWidth() - 2.0, sz.GetHeight() - 2.5, rad);
+                if (isActive) {
+                    // خلفية زجاجية ناعمة للتبويب النشط مع إطار واحد رفيع وعالي التباين
+                    gc->SetBrush(wxBrush(wxColour(255, 255, 255, 44)));
+                    gc->SetPen(wxPen(wxColour(191, 219, 254, 150), 1.0));
+                    gc->DrawRoundedRectangle(1.0, 1.0, sz.GetWidth() - 2.0, sz.GetHeight() - 2.0, rad);
 
-                // تعبئة الزر بتدرّج زجاجي أزرق
-                wxColour topCol = isActive ? wxColour(42, 148, 255, 235) : wxColour(24, 118, 248, 150);
-                wxColour botCol = isActive ? wxColour(10, 92, 224, 245) : wxColour(8, 76, 204, 165);
-                if (m_hover && !m_pressed) {
-                    topCol = wxColour(64, 165, 255, 245);
-                    botCol = wxColour(18, 106, 236, 245);
+                    // مؤشر أبيض متوهج في أسفل التبويب النشط (50% من العرض في المنتصف)
+                    const double pillW = sz.GetWidth() * 0.46;
+                    const double pillX = (sz.GetWidth() - pillW) / 2.0;
+                    gc->SetBrush(wxBrush(wxColour(255, 255, 255, 240)));
+                    gc->SetPen(*wxTRANSPARENT_PEN);
+                    gc->DrawRoundedRectangle(pillX, sz.GetHeight() - 4.0, pillW, 2.8, 1.4);
                 }
-                wxGraphicsBrush btnGrad = gc->CreateLinearGradientBrush(
-                    0, 0.5, 0, sz.GetHeight() - 1.5, topCol, botCol);
-                gc->SetBrush(btnGrad);
-                gc->SetPen(wxPen(wxColour(175, 222, 255, isActive ? 190 : 110), 1.1));
-                gc->DrawRoundedRectangle(0.5, 0.5, sz.GetWidth() - 1.0, sz.GetHeight() - 2.0, rad);
-
-                // لمعة علوية رفيعة داخل الزر
-                gc->SetPen(wxPen(wxColour(255, 255, 255, isActive ? 95 : 45), 1.0));
-                gc->StrokeLine(rad, 1.6, sz.GetWidth() - rad, 1.6);
+                else if (m_hover) {
+                    // تأثير تمرير الفأرة (Hover) خفيف بدون حدود ثقيلة
+                    gc->SetBrush(wxBrush(wxColour(255, 255, 255, m_pressed ? 32 : 20)));
+                    gc->SetPen(*wxTRANSPARENT_PEN);
+                    gc->DrawRoundedRectangle(1.0, 1.0, sz.GetWidth() - 2.0, sz.GetHeight() - 2.0, rad);
+                }
             }
         }
         else {
@@ -274,9 +275,16 @@ private:
             dc.DrawBitmap(m_icon, startX, startY + (std::max(iconW, textSz.GetHeight()) - iconW) / 2, true);
         }
 
-        dc.SetTextForeground(m_textCol);
+        // تباين عالٍ للنص في الشريط العلوي (أبيض ناصع للنشط، وأبيض واضح 88% لغير النشط)
+        if (m_isTopTab) {
+            dc.SetTextForeground(isActive ? *wxWHITE : wxColour(235, 244, 255));
+        }
+        else {
+            dc.SetTextForeground(m_textCol);
+        }
         dc.DrawText(m_label, startX + iconW + spacing, startY + (std::max(iconW, textSz.GetHeight()) - textSz.GetHeight()) / 2);
     }
+
 
     void OnMouseDown(wxMouseEvent&) { m_pressed = true; Refresh(); }
     void OnMouseUp(wxMouseEvent& e) {

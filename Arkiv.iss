@@ -1,4 +1,4 @@
-﻿; ============================================================
+; ============================================================
 ;  Arkiv installer (Inno Setup 6.3 or newer)  -  port of Arkiva.iss for the C++/CMake build.
 ;  Put this file in the project folder (next to CMakeLists.txt).
 ;  Before compiling:
@@ -7,7 +7,7 @@
 ; ============================================================
 
 #define AppName "Arkiv"
-#define AppVersion "1.7.1"
+#define AppVersion "1.8.0"
 #define AppPublisher "Arkiv"
 #define AppExe "Arkiv.exe"
 #define BuildDir "out\build\x64-release"
@@ -109,20 +109,12 @@ begin
 end;
 
 
-{ Icon used for archive files: Assets\windows\zip_file.ico if you add one, otherwise the app icon. }
-function ArchiveIconPath: String;
-begin
-  Result := ExpandConstant('{app}\Assets\windows\zip_file.ico');
-  if not FileExists(Result) then
-    Result := ExpandConstant('{app}\Assets\windows\arkiv.ico');
-end;
-
 procedure WriteVerb(const KeyPath, MenuText, Arg, Placeholder: String);
 var
   Exe, Icon: String;
 begin
   Exe := ExpandConstant('{app}\{#AppExe}');
-  Icon := ExpandConstant('{app}\Assets\windows\arkiv.ico');
+  Icon := '"' + Exe + '",-101';
   RegWriteStringValue(HKLM, KeyPath, 'MUIVerb', MenuText);
   RegWriteStringValue(HKLM, KeyPath, 'Icon', Icon);
   RegWriteStringValue(HKLM, KeyPath + '\command', '',
@@ -153,65 +145,108 @@ begin
   end;
 end;
 
-function SendMessageTimeout(hWnd: HWND; Msg: UINT; wParam: LongInt; lParam: String;
-  fuFlags: UINT; uTimeout: UINT; var lpdwResult: DWORD): LongInt;
-  external 'SendMessageTimeoutW@user32.dll stdcall';
+procedure SHChangeNotify(wEventId: Longint; uFlags: Longint; dwItem1, dwItem2: Longint);
+  external 'SHChangeNotify@shell32.dll stdcall';
+
+procedure NotifyAssociationsChanged;
+begin
+  { SHCNE_ASSOCCHANGED = $08000000, SHCNF_IDLIST | SHCNF_FLUSH = $1000 }
+  SHChangeNotify($08000000, $1000, 0, 0);
+end;
+
+function IconRefForId(IconId: String): String;
+var Exe: String;
+begin
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  Result := '"' + Exe + '",' + IconId;
+end;
+
+function GetExtIconPath(Ext: String): String;
+var E, IconId: String;
+begin
+  E := Lowercase(Ext);
+  if E = '.zip' then IconId := '-102'
+  else if E = '.7z' then IconId := '-103'
+  else if E = '.rar' then IconId := '-104'
+  else if E = '.tar' then IconId := '-105'
+  else if E = '.gz' then IconId := '-106'
+  else if E = '.xz' then IconId := '-107'
+  else if E = '.bz2' then IconId := '-108'
+  else if E = '.zst' then IconId := '-109'
+  else if E = '.tgz' then IconId := '-110'
+  else if E = '.iso' then IconId := '-111'
+  else if E = '.cab' then IconId := '-112'
+  else IconId := '-113';
+  Result := IconRefForId(IconId);
+end;
+
+function GetAppIconPath: String;
+begin
+  Result := IconRefForId('-101');
+end;
+
+procedure WriteExtensionProgId(RootKey: Integer; const Ext, Exe, IconRef: String);
+var ExtProgId: String;
+begin
+  ExtProgId := 'Arkiv' + Lowercase(Ext);
+  RegWriteStringValue(RootKey, 'Software\Classes\' + ExtProgId, '',
+    'Arkiv ' + Uppercase(Copy(Ext, 2, Length(Ext))) + ' Archive');
+  RegWriteDWordValue(RootKey, 'Software\Classes\' + ExtProgId, 'EditFlags', $00010000);
+  RegWriteStringValue(RootKey, 'Software\Classes\' + ExtProgId + '\DefaultIcon', '', IconRef);
+  RegWriteStringValue(RootKey, 'Software\Classes\' + ExtProgId + '\shell\open\command', '',
+    '"' + Exe + '" "%1"');
+  RegWriteStringValue(RootKey, 'Software\Classes\' + Ext + '\OpenWithProgids',
+    ExtProgId, '');
+  RegWriteStringValue(RootKey, 'Software\Arkiv\Capabilities\FileAssociations',
+    Ext, ExtProgId);
+end;
+
+procedure WriteCommonAssociations(RootKey: Integer; const Exe: String);
+var
+  AppIcon: String;
+begin
+  AppIcon := GetAppIconPath;
+
+  RegWriteStringValue(RootKey, 'Software\Classes\' + ProgId, '', 'Arkiv Archive');
+  RegWriteDWordValue(RootKey, 'Software\Classes\' + ProgId, 'EditFlags', $00010000);
+  RegWriteStringValue(RootKey, 'Software\Classes\' + ProgId + '\DefaultIcon', '', AppIcon);
+  RegWriteStringValue(RootKey, 'Software\Classes\' + ProgId + '\shell\open\command', '',
+    '"' + Exe + '" "%1"');
+  RegWriteStringValue(RootKey, 'Software\Classes\Applications\{#AppExe}', 'FriendlyAppName', 'Arkiv');
+  RegWriteDWordValue(RootKey, 'Software\Classes\Applications\{#AppExe}', 'EditFlags', $00010000);
+  RegWriteStringValue(RootKey, 'Software\Classes\Applications\{#AppExe}\DefaultIcon', '', AppIcon);
+  RegWriteStringValue(RootKey, 'Software\Classes\Applications\{#AppExe}\shell\open\command', '',
+    '"' + Exe + '" "%1"');
+
+  RegWriteStringValue(RootKey, 'Software\Arkiv\Capabilities', 'ApplicationName', 'Arkiv');
+  RegWriteStringValue(RootKey, 'Software\Arkiv\Capabilities', 'ApplicationDescription',
+    'Archive manager for ZIP, 7z, RAR and more');
+  RegWriteStringValue(RootKey, 'Software\Arkiv\Capabilities', 'ApplicationIcon', AppIcon);
+  RegWriteStringValue(RootKey, 'Software\RegisteredApplications', 'Arkiv',
+    'Software\Arkiv\Capabilities');
+end;
 
 procedure RegisterAssociations;
 var
-  Exts, Ext, Exe, RiskList: String;
+  Exts, Ext, Exe: String;
   Res: Integer;
-  MsgRes: DWORD;
 begin
   Exe := ExpandConstant('{app}\{#AppExe}');
 
-  RegWriteStringValue(HKLM, 'Software\Classes\' + ProgId, '', 'Arkiv Archive');
-  RegWriteDWordValue(HKLM, 'Software\Classes\' + ProgId, 'EditFlags', $00010000);
-  RegWriteStringValue(HKLM, 'Software\Classes\' + ProgId + '\DefaultIcon', '',
-    ArchiveIconPath + ',0');
-  RegWriteStringValue(HKLM, 'Software\Classes\' + ProgId + '\shell\open\command', '',
-    '"' + Exe + '" "%1"');
-
-  RegWriteStringValue(HKLM, 'Software\Classes\Applications\{#AppExe}', 'FriendlyAppName', 'Arkiv');
-  RegWriteDWordValue(HKLM, 'Software\Classes\Applications\{#AppExe}', 'EditFlags', $00010000);
-  RegWriteStringValue(HKLM, 'Software\Classes\Applications\{#AppExe}\DefaultIcon', '',
-    ArchiveIconPath + ',0');
-  RegWriteStringValue(HKLM, 'Software\Classes\Applications\{#AppExe}\shell\open\command', '',
-    '"' + Exe + '" "%1"');
-
-  RegWriteStringValue(HKLM, 'Software\Arkiv\Capabilities', 'ApplicationName', 'Arkiv');
-  RegWriteStringValue(HKLM, 'Software\Arkiv\Capabilities', 'ApplicationDescription',
-    'Archive manager for ZIP, 7z, RAR and more');
-  RegWriteStringValue(HKLM, 'Software\RegisteredApplications', 'Arkiv',
-    'Software\Arkiv\Capabilities');
-
-  RiskList := '';
-  RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
-    'ModRiskFileTypes', RiskList);
-  if (RiskList <> '') and (Copy(RiskList, Length(RiskList), 1) <> ';') then
-    RiskList := RiskList + ';';
+  { Write both machine and user hives so every per-extension ProgID and its
+    DefaultIcon resolve identically for all accounts. }
+  WriteCommonAssociations(HKLM, Exe);
+  WriteCommonAssociations(HKCU, Exe);
 
   Exts := ArchiveExts;
   while Exts <> '' do
   begin
     Ext := NextToken(Exts);
-    RegWriteStringValue(HKLM, 'Software\Arkiv\Capabilities\FileAssociations', Ext, ProgId);
-    RegWriteStringValue(HKLM, 'Software\Classes\' + Ext + '\OpenWithProgids', ProgId, '');
-    if Pos(Lowercase(Ext) + ';', Lowercase(RiskList)) = 0 then
-      RiskList := RiskList + Lowercase(Ext) + ';';
+    WriteExtensionProgId(HKLM, Ext, Exe, GetExtIconPath(Ext));
+    WriteExtensionProgId(HKCU, Ext, Exe, GetExtIconPath(Ext));
   end;
 
-
-  RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
-    'ModRiskFileTypes', RiskList);
-  RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
-    'LowRiskFileTypes', RiskList);
-  RegWriteStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
-    'ModRiskFileTypes', RiskList);
-  RegWriteStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Policies\Associations',
-    'LowRiskFileTypes', RiskList);
-
-    SendMessageTimeout($FFFF, $001A, 0, 'Policy', $0002, 2000, MsgRes);
+  NotifyAssociationsChanged;
   Exec('ie4uinit.exe', '-show', '', SW_HIDE, ewNoWait, Res);
 end;
 
@@ -245,29 +280,117 @@ begin
 end;
 
 
-procedure RemoveMachineLevelEntries;
+function IsArchiveExt(const Ext: String): Boolean;
 var
-  Exts, Ext: String;
+  List, Item: String;
 begin
-  RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\Directory\shell\ArkivCompress');
-  RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\Directory\Background\shell\ArkivCompress');
-  RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\*\shell\ArkivCompress');
+  Result := False;
+  List := ArchiveExts;
+  while List <> '' do
+  begin
+    Item := NextToken(List);
+    if Lowercase(Item) = Lowercase(Ext) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure RemoveExtensionsFromPolicy(RootKey: Integer; const ValueName: String);
+var
+  Cur, OutList, Token, Rest: String;
+  P: Integer;
+begin
+  if not RegQueryStringValue(RootKey,
+    'Software\Microsoft\Windows\CurrentVersion\Policies\Associations', ValueName, Cur) then
+    Exit;
+
+  OutList := '';
+  Rest := Cur;
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Token := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Token := Copy(Rest, 1, P - 1);
+      Delete(Rest, 1, P);
+    end;
+
+    if (Token <> '') and (not IsArchiveExt(Token)) then
+    begin
+      if OutList <> '' then
+        OutList := OutList + ';';
+      OutList := OutList + Token;
+    end;
+  end;
+
+  if OutList = '' then
+    RegDeleteValue(RootKey,
+      'Software\Microsoft\Windows\CurrentVersion\Policies\Associations', ValueName)
+  else
+    RegWriteStringValue(RootKey,
+      'Software\Microsoft\Windows\CurrentVersion\Policies\Associations', ValueName, OutList + ';');
+end;
+
+procedure RemoveAssociationEntries(RootKey: Integer);
+var
+  Exts, Ext, ExtProgId, CurVal: String;
+begin
+  RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Directory\shell\ArkivCompress');
+  RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Directory\Background\shell\ArkivCompress');
+  RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\*\shell\ArkivCompress');
 
   Exts := ArchiveExts;
   while Exts <> '' do
   begin
     Ext := NextToken(Exts);
-    RegDeleteKeyIncludingSubkeys(HKLM,
+    ExtProgId := 'Arkiv' + Lowercase(Ext);
+
+    RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\' + ExtProgId);
+    if RegQueryStringValue(RootKey, 'Software\Classes\' + Ext, '', CurVal) and
+       (CurVal = ExtProgId) then
+      RegDeleteValue(RootKey, 'Software\Classes\' + Ext, '');
+
+    RegDeleteValue(RootKey, 'Software\Classes\' + Ext + '\OpenWithProgids', ExtProgId);
+
+    if RegQueryStringValue(RootKey, 'Software\Classes\SystemFileAssociations\' + Ext + '\DefaultIcon', '', CurVal) and
+       (Pos('Arkiv', CurVal) > 0) then
+      RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\SystemFileAssociations\' + Ext + '\DefaultIcon');
+
+    RegDeleteKeyIncludingSubkeys(RootKey,
       'Software\Classes\SystemFileAssociations\' + Ext + '\shell\ArkivExtractHere');
-    RegDeleteKeyIncludingSubkeys(HKLM,
+    RegDeleteKeyIncludingSubkeys(RootKey,
       'Software\Classes\SystemFileAssociations\' + Ext + '\shell\ArkivExtractToFolder');
-    RegDeleteValue(HKLM, 'Software\Classes\' + Ext + '\OpenWithProgids', ProgId);
+    RegDeleteKeyIncludingSubkeys(RootKey,
+      'Software\Classes\SystemFileAssociations\' + Ext + '\shell\Arkiv.Open');
+    RegDeleteKeyIncludingSubkeys(RootKey,
+      'Software\Classes\SystemFileAssociations\' + Ext + '\shell\Arkiv.ExtractHere');
+    RegDeleteKeyIncludingSubkeys(RootKey,
+      'Software\Classes\SystemFileAssociations\' + Ext + '\shell\Arkiv.ExtractTo');
   end;
 
+  RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Applications\{#AppExe}');
+  RemoveExtensionsFromPolicy(RootKey, 'ModRiskFileTypes');
+  RemoveExtensionsFromPolicy(RootKey, 'LowRiskFileTypes');
+end;
+
+procedure RemoveMachineLevelEntries;
+begin
+  RemoveAssociationEntries(HKLM);
+  RemoveAssociationEntries(HKCU);
+
   RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\' + ProgId);
-  RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Classes\Applications\{#AppExe}');
   RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Arkiv');
   RegDeleteValue(HKLM, 'Software\RegisteredApplications', 'Arkiv');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\' + ProgId);
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Arkiv');
+  RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'Arkiv');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -300,10 +423,12 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    RemoveUserLevelVerbs;
     RemoveMachineLevelEntries;
+    NotifyAssociationsChanged;
   end;
 end;
+
+
 
 
 

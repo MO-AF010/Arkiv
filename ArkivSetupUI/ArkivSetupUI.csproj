@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFramework>net8.0-windows</TargetFramework>
@@ -11,7 +11,8 @@
 		<SelfContained>false</SelfContained>
 	</PropertyGroup>
 	<ItemGroup>
-		<Resource Include="..\Assets\png\arkiv-256.png" Link="arkiv-256.png" />
+		<Resource Include="..\Assets\linux\hicolor\256x256\apps\arkiv.png" Link="arkiv-256.png" />
 		<EmbeddedResource Include="..\installer\ArkivSetupCore.exe" Link="ArkivSetupCore.exe" />
 	</ItemGroup>
 </Project>
+

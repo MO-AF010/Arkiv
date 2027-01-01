@@ -145,15 +145,26 @@ public:
 
                 uint64_t writeBytes = std::min<uint64_t>(blockSize, origSize - blockIdx * blockSize);
 
-                out.Write(blk.data(), static_cast<size_t>(writeBytes));
+                if (out.Write(blk.data(), static_cast<size_t>(writeBytes)) != static_cast<size_t>(writeBytes)) {
+                    out.Close();
+                    wxRemoveFile(outRepairedPath);
+                    return false;
+                }
 
             }
 
         }
 
-        out.Flush();
+        if (!out.Flush()) {
+            out.Close();
+            wxRemoveFile(outRepairedPath);
+            return false;
+        }
 
-        out.Close();
+        if (!out.Close()) {
+            wxRemoveFile(outRepairedPath);
+            return false;
+        }
 
         return true;
 

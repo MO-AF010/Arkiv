@@ -1,0 +1,31 @@
+// Arkiv Windows resource definitions
+// Resource paths are relative to this assets/windows directory.
+#include <windows.h>
+
+#define IDI_APP_ICON 101
+#define IDI_EXT_ZIP 201
+#define IDI_EXT_7Z 202
+#define IDI_EXT_RAR 203
+#define IDI_EXT_TAR 204
+#define IDI_EXT_GZ 205
+#define IDI_EXT_XZ 206
+#define IDI_EXT_BZ2 207
+#define IDI_EXT_ZST 208
+#define IDI_EXT_TGZ 209
+#define IDI_EXT_ISO 210
+#define IDI_EXT_CAB 211
+#define IDI_EXT_ARC 212
+
+IDI_APP_ICON ICON "arkiv.ico"
+IDI_EXT_ZIP ICON "../filetypes/ico/zip.ico"
+IDI_EXT_7Z ICON "../filetypes/ico/7z.ico"
+IDI_EXT_RAR ICON "../filetypes/ico/rar.ico"
+IDI_EXT_TAR ICON "../filetypes/ico/tar.ico"
+IDI_EXT_GZ ICON "../filetypes/ico/gz.ico"
+IDI_EXT_XZ ICON "../filetypes/ico/xz.ico"
+IDI_EXT_BZ2 ICON "../filetypes/ico/bz2.ico"
+IDI_EXT_ZST ICON "../filetypes/ico/zst.ico"
+IDI_EXT_TGZ ICON "../filetypes/ico/tgz.ico"
+IDI_EXT_ISO ICON "../filetypes/ico/iso.ico"
+IDI_EXT_CAB ICON "../filetypes/ico/cab.ico"
+IDI_EXT_ARC ICON "../filetypes/ico/arc.ico"

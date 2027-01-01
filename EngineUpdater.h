@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <wx/wx.h>
 #include <wx/config.h>
 #include <wx/file.h>
@@ -13,7 +13,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <winhttp.h>
+#include <shellapi.h>
 #endif
+
+#include "ArkivTrust.h"
 
 
 namespace ArkivCore {
@@ -218,17 +221,90 @@ namespace ArkivCore {
 #endif
         }
 
-        static bool InstallEngineUpdateAtomic(const wxString& downloadUrl, std::shared_ptr<std::atomic_bool> alive, wxString& outError) {
+        static bool TrySwapEngineFiles(const wxString& newExe, const wxString& newDll, wxString& outError) {
 #ifdef _WIN32
             const wxString assetsDir = GetAssetsDir();
             const wxString curExe = assetsDir + "\\7z.exe";
             const wxString curDll = assetsDir + "\\7z.dll";
+            const wxString bakExe = curExe + ".bak";
+            const wxString bakDll = curDll + ".bak";
+
+            wxLogNull suppressWxSysErrors;
+            if (wxFileExists(bakExe)) wxRemoveFile(bakExe);
+            if (wxFileExists(bakDll)) wxRemoveFile(bakDll);
+
+            if (!wxRenameFile(curExe, bakExe)) {
+                outError = "Failed to replace 7z.exe (permission denied).";
+                return false;
+            }
+            const bool hadOldDll = wxFileExists(curDll);
+            if (hadOldDll && !wxRenameFile(curDll, bakDll)) {
+                wxRenameFile(bakExe, curExe);
+                outError = "Failed to replace 7z.dll (permission denied).";
+                return false;
+            }
+
+            const bool copiedExe = wxCopyFile(newExe, curExe, true);
+            const bool copiedDll = copiedExe && wxCopyFile(newDll, curDll, true);
+            if (!copiedExe || !copiedDll) {
+                wxRemoveFile(curExe);
+                wxRemoveFile(curDll);
+                wxRenameFile(bakExe, curExe);
+                if (hadOldDll && wxFileExists(bakDll)) wxRenameFile(bakDll, curDll);
+                outError = "Failed to write updated engine files.";
+                return false;
+            }
+
+            if (wxFileExists(bakExe)) wxRemoveFile(bakExe);
+            if (wxFileExists(bakDll)) wxRemoveFile(bakDll);
+            return true;
+#else
+            (void)newExe; (void)newDll;
+            outError = "Automatic engine update is only supported on Windows.";
+            return false;
+#endif
+        }
+
+        // Executed inside an elevated Arkiv.exe process (--apply-engine-update "<extractDir>").
+        static bool ApplyVerifiedEngineFiles(const wxString& extractDir, wxString& outError) {
+#ifdef _WIN32
+            const wxString newExe = extractDir + "\\7z.exe";
+            const wxString newDll = extractDir + "\\7z.dll";
+            if (!wxFileExists(newExe) || !wxFileExists(newDll)) {
+                outError = "Extracted engine files were not found.";
+                return false;
+            }
+
+            wxString trustError;
+            if (!ArkivSecurity::VerifyAuthenticodeSignature(newExe, trustError)) {
+                outError = "Invalid engine executable signature: " + trustError;
+                return false;
+            }
+            if (!ArkivSecurity::VerifyAuthenticodeSignature(newDll, trustError)) {
+                outError = "Invalid engine library signature: " + trustError;
+                return false;
+            }
+            return TrySwapEngineFiles(newExe, newDll, outError);
+#else
+            (void)extractDir;
+            outError = "Automatic engine update is only supported on Windows.";
+            return false;
+#endif
+        }
+
+        static bool InstallEngineUpdateAtomic(const wxString& downloadUrl, std::shared_ptr<std::atomic_bool> alive, wxString& outError) {
+#ifdef _WIN32
+            const wxString assetsDir = GetAssetsDir();
+            const wxString curExe = assetsDir + "\\7z.exe";
             if (!wxFileExists(curExe)) {
                 outError = "Local 7z.exe not found in Assets.";
                 return false;
             }
 
-            const wxString tempDir = wxFileName::GetTempDir() + "\\ArkivEngineUpdate_" + wxString::Format("%lu", GetCurrentProcessId());
+            const wxString tempDir = wxFileName::GetTempDir() +
+                wxString::Format("\\ArkivEngineUpdate_%lu_%llu",
+                    static_cast<unsigned long>(GetCurrentProcessId()),
+                    static_cast<unsigned long long>(GetTickCount64()));
             const wxString extractDir = tempDir + "\\extracted";
             wxFileName::Mkdir(extractDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
 
@@ -250,6 +326,15 @@ namespace ArkivCore {
                 return false;
             }
 
+            // Never execute an extracted update payload before verifying its signature.
+            wxString trustError;
+            if (!ArkivSecurity::VerifyAuthenticodeSignature(newExe, trustError) ||
+                !ArkivSecurity::VerifyAuthenticodeSignature(newDll, trustError)) {
+                wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
+                outError = "Security verification failed: " + trustError;
+                return false;
+            }
+
             wxArrayString probeOut, probeErr;
             long probeRc = wxExecute("\"" + newExe + "\" i", probeOut, probeErr, wxEXEC_SYNC | wxEXEC_NODISABLE);
             bool verifiedZstd = false;
@@ -264,113 +349,46 @@ namespace ArkivCore {
                 return false;
             }
 
-            wxLogNull suppressWxSysErrors;
-            const wxString bakExe = curExe + ".bak";
-            const wxString bakDll = curDll + ".bak";
-            if (wxFileExists(bakExe)) wxRemoveFile(bakExe);
-            if (wxFileExists(bakDll)) wxRemoveFile(bakDll);
-
-            bool movedOldExe = wxRenameFile(curExe, bakExe);
-            bool movedOldDll = wxFileExists(curDll) ? wxRenameFile(curDll, bakDll) : true;
-
-            if (movedOldExe && movedOldDll &&
-                wxCopyFile(newExe, curExe, true) && wxCopyFile(newDll, curDll, true)) {
-                if (wxFileExists(bakExe)) wxRemoveFile(bakExe);
-                if (wxFileExists(bakDll)) wxRemoveFile(bakDll);
+            wxString swapError;
+            if (TrySwapEngineFiles(newExe, newDll, swapError)) {
                 wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
                 return true;
             }
 
-            if (wxFileExists(bakExe) && !wxFileExists(curExe)) wxRenameFile(bakExe, curExe, true);
-            if (wxFileExists(bakDll) && !wxFileExists(curDll)) wxRenameFile(bakDll, curDll, true);
-
-            const wxString batPath = tempDir + "\\atomic_update.cmd";
-            {
-                wxFile bat(batPath, wxFile::write);
-                if (bat.IsOpened()) {
-                    bat.Write("@echo off\r\n");
-                    bat.Write("if exist \"" + bakExe + "\" del /f /q \"" + bakExe + "\"\r\n");
-                    bat.Write("if exist \"" + bakDll + "\" del /f /q \"" + bakDll + "\"\r\n");
-                    bat.Write("move /y \"" + curExe + "\" \"" + bakExe + "\" >nul || exit /b 1\r\n");
-                    if (wxFileExists(curDll)) {
-                        bat.Write("move /y \"" + curDll + "\" \"" + bakDll + "\" >nul\r\n");
-                    }
-                    bat.Write("copy /y \"" + newExe + "\" \"" + curExe + "\" >nul || goto :rollback\r\n");
-                    bat.Write("copy /y \"" + newDll + "\" \"" + curDll + "\" >nul || goto :rollback\r\n");
-
-
-                    bat.Write("if exist \"" + bakExe + "\" del /f /q \"" + bakExe + "\"\r\n");
-                    bat.Write("if exist \"" + bakDll + "\" del /f /q \"" + bakDll + "\"\r\n");
-                    bat.Write("exit /b 0\r\n");
-
-
-
-                    bat.Write(":rollback\r\n");
-                    bat.Write("if exist \"" + bakExe + "\" move /y \"" + bakExe + "\" \"" + curExe + "\" >nul\r\n");
-                    bat.Write("if exist \"" + bakDll + "\" move /y \"" + bakDll + "\" \"" + curDll + "\" >nul\r\n");
-
-
-
-                    bat.Write("exit /b 1\r\n");
-                }
-            }
-
-
-
+            // Destination is not writable by the current user (e.g. Program Files):
+            // re-launch this executable elevated and let it perform the verified swap.
+            const wxString selfExe = wxStandardPaths::Get().GetExecutablePath();
+            wxString params = "--apply-engine-update \"" + extractDir + "\"";
+            std::vector<wchar_t> paramsBuf(params.wc_str(), params.wc_str() + params.length());
+            paramsBuf.push_back(L'\0');
 
             SHELLEXECUTEINFOW sei{};
             sei.cbSize = sizeof(sei);
-
-
-
             sei.fMask = SEE_MASK_NOCLOSEPROCESS;
             sei.lpVerb = L"runas";
-            sei.lpFile = L"powershell.exe";
-
-
-
-            wxString cmdParams = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command \"& cmd.exe /c '\"" + batPath + "\"'\"";
-            sei.lpParameters = cmdParams.wc_str();
-
-
+            sei.lpFile = selfExe.wc_str();
+            sei.lpParameters = paramsBuf.data();
             sei.nShow = SW_HIDE;
 
-      
-
-      bool elevatedOk = false;
+            bool elevatedOk = false;
             if (ShellExecuteExW(&sei) && sei.hProcess) {
-
-
                 WaitForSingleObject(sei.hProcess, 30000);
                 DWORD exitCode = 1;
-
-
                 GetExitCodeProcess(sei.hProcess, &exitCode);
                 CloseHandle(sei.hProcess);
-
-
                 elevatedOk = (exitCode == 0);
             }
 
-
-
             wxFileName::Rmdir(tempDir, wxPATH_RMDIR_RECURSIVE);
-
 
             if (!elevatedOk) {
                 outError = "Administrator permission required to update engine in Program Files.";
-
-
                 return false;
             }
-
-
             return true;
 #else
-
-
             (void)downloadUrl; (void)alive;
-            outError = "Automatic engine update is currently supported on Windows.";
+            outError = "Automatic engine update is only supported on Windows.";
             return false;
 #endif
         }

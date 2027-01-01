@@ -22,16 +22,28 @@ namespace ArkivSecurity {
     // 1. مسح سلسلة نصية حساسة (كلمة مرور) من الذاكرة فوراً
     inline void WipeMemoryString(wxString& str) {
         if (str.IsEmpty()) return;
-        std::wstring ws = str.ToStdWstring();
+#if defined(_WIN32) && wxCHECK_VERSION(3, 3, 0)
+        // wx 3.3 wraps std::wstring directly and returns a reference from ToStdWstring(),
+        // so this zeros the actual internal buffer before wxString releases it.
+        const std::wstring& ws = str.ToStdWstring();
         if (!ws.empty()) {
-#ifdef _WIN32
-            SecureZeroMemory(&ws[0], ws.size() * sizeof(wchar_t));
-#else
-            volatile wchar_t* p = &ws[0];
-            for (size_t i = 0; i < ws.size(); ++i) p[i] = 0;
-#endif
+            SecureZeroMemory(const_cast<wchar_t*>(ws.data()), ws.size() * sizeof(wchar_t));
         }
         str.Clear();
+#elif defined(_WIN32)
+        std::wstring ws = str.ToStdWstring();
+        if (!ws.empty()) {
+            SecureZeroMemory(&ws[0], ws.size() * sizeof(wchar_t));
+        }
+        str.Clear();
+#else
+        std::wstring ws = str.ToStdWstring();
+        if (!ws.empty()) {
+            volatile wchar_t* p = &ws[0];
+            for (size_t i = 0; i < ws.size(); ++i) p[i] = 0;
+        }
+        str.Clear();
+#endif
     }
 
     // 2. فحص المساحة الحرة مسبقاً على القرص (يدعم السعات الضخمة 64-bit / Multi-TB)

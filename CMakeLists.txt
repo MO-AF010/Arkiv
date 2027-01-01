@@ -1,9 +1,9 @@
 ﻿cmake_minimum_required(VERSION 3.21)
 
 if(WIN32)
-    project(Arkiv VERSION 1.7.0 LANGUAGES CXX RC)
+    project(Arkiv VERSION 1.8.0 LANGUAGES CXX RC)
 else()
-    project(Arkiv VERSION 1.7.0 LANGUAGES CXX)
+    project(Arkiv VERSION 1.8.0 LANGUAGES CXX)
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -59,11 +59,18 @@ set(ARKIV_SOURCES
     ZstdEngine.h
     EngineUpdater.h
     ArkivGuard.h
+    ArkivTrust.h
 )
 
 
 if(WIN32)
     list(APPEND ARKIV_SOURCES Arkiv.rc)
+    file(GLOB ARKIV_RC_DEPENDENCIES
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/filetypes/ico/*.ico"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/ui/*.png"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/windows/arkiv.ico"
+    )
+    set_source_files_properties(Arkiv.rc PROPERTIES OBJECT_DEPENDS "${ARKIV_RC_DEPENDENCIES}")
     add_executable(Arkiv WIN32 ${ARKIV_SOURCES}  "ArkivSession.h" "ArkivProgressDialog.h" "ArkivIntegrity.h" "ArkivPasswordSuite.h" "ArkivPowerTools.h")
     target_link_libraries(Arkiv PRIVATE
         ${ARKIV_WX_LIBS}
@@ -72,6 +79,7 @@ if(WIN32)
         shlwapi
         advapi32
         crypt32
+        wintrust
     )
 elseif(APPLE)
     set(MACOSX_BUNDLE_ICON_FILE "arkiv.icns")
@@ -111,8 +119,8 @@ endif()
 if(APPLE)
     add_custom_command(TARGET Arkiv POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/Assets/png"
-            "$<TARGET_BUNDLE_CONTENT_DIR:Arkiv>/Resources/Assets/png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Assets"
+            "$<TARGET_BUNDLE_CONTENT_DIR:Arkiv>/Resources/Assets"
         COMMENT "Copying Arkiv macOS bundle resources"
     )
 else()
@@ -140,11 +148,13 @@ elseif(APPLE)
 else()
     # Linux standard FHS installation + hicolor icons + desktop entry
     install(TARGETS Arkiv RUNTIME DESTINATION bin)
-    install(DIRECTORY Assets/png/ DESTINATION share/arkiv/Assets/png)
+    install(DIRECTORY Assets/ui/ DESTINATION share/arkiv/Assets/ui)
     install(DIRECTORY Assets/linux/hicolor/ DESTINATION share/icons/hicolor)
     install(FILES packaging/linux/arkiv.desktop DESTINATION share/applications)
     install(FILES LICENSE ATTRIBUTION.md DESTINATION share/doc/arkiv)
 endif()
+
+
 
 
 

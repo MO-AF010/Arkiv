@@ -23,6 +23,7 @@ inline int ShowArkivMsgBox(wxWindow* parent, const ThemePalette& pal, bool isDar
     else if (style & wxICON_WARNING) { badgeCol = wxColour(230, 138, 0); badgeTxt = "!"; }
     else if (style & wxICON_QUESTION) { badgeCol = wxColour(24, 118, 224); badgeTxt = "?"; }
     wxStaticText* lbl = new wxStaticText(panel, wxID_ANY, message, wxDefaultPosition, wxDefaultSize, isRtl ? wxALIGN_RIGHT : wxALIGN_LEFT);
+    lbl->SetLayoutDirection(isRtl ? wxLayout_RightToLeft : wxLayout_LeftToRight);
     lbl->SetForegroundColour(pal.textWhite); wxFont msgFont = parent ? parent->GetFont() : dlg.GetFont(); msgFont.SetPointSize(10); lbl->SetFont(msgFont); lbl->Wrap(430);
     wxSizerItem* badgeSlot = nullptr;
     if (isRtl) { contentRow->Add(lbl, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14); badgeSlot = contentRow->Add(36, 36, 0, wxALIGN_TOP); }
@@ -36,7 +37,7 @@ inline int ShowArkivMsgBox(wxWindow* parent, const ThemePalette& pal, bool isDar
             double tw = 0, th = 0; gc->GetTextExtent(badgeTxt, &tw, &th);
             gc->DrawText(badgeTxt, r.GetX() + (36.0 - tw) / 2.0, r.GetY() + (36.0 - th) / 2.0); delete gc;
         }
-    });
+        });
     wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL); const bool isYesNo = (style & wxYES_NO) != 0;
     wxFont btnFont = msgFont; btnFont.SetWeight(wxFONTWEIGHT_BOLD);
     if (isYesNo) {
@@ -45,8 +46,10 @@ inline int ShowArkivMsgBox(wxWindow* parent, const ThemePalette& pal, bool isDar
         btnYes->SetFont(btnFont); btnNo->SetFont(btnFont);
         btnYes->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_YES); });
         btnNo->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_NO); });
-        if (isRtl) { btnRow->Add(btnNo, 0, wxRIGHT, 10); btnRow->Add(btnYes, 0); } else { btnRow->Add(btnYes, 0, wxRIGHT, 10); btnRow->Add(btnNo, 0); }
-    } else {
+        if (isRtl) { btnRow->Add(btnNo, 0, wxRIGHT, 10); btnRow->Add(btnYes, 0); }
+        else { btnRow->Add(btnYes, 0, wxRIGHT, 10); btnRow->Add(btnNo, 0); }
+    }
+    else {
         FlatButton* btnOk = new FlatButton(panel, wxID_OK, isRtl ? wxString(L"\u062D\u0633\u0646\u0627\u064B") : wxString("OK"), wxNullBitmap, pal.btnBlue, *wxWHITE, wxSize(120, 34));
         btnOk->SetFont(btnFont); btnOk->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_OK); }); btnRow->Add(btnOk, 0);
     }

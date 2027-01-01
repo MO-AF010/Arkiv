@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -e
 
 APP_NAME="arkiv"
@@ -15,8 +15,14 @@ rm -rf "$PKG_DIR"
 DESTDIR="$(pwd)/$PKG_DIR" cmake --install build-linux
 
 mkdir -p "$PKG_DIR/usr/share/arkiv/Assets"
-if [ -d "Assets/png" ]; then
-    cp -r Assets/png "$PKG_DIR/usr/share/arkiv/Assets/"
+for d in ui filetypes png; do
+    if [ -d "Assets/$d" ]; then
+        cp -r "Assets/$d" "$PKG_DIR/usr/share/arkiv/Assets/"
+    fi
+done
+if [ -d "Assets/linux/hicolor" ]; then
+    mkdir -p "$PKG_DIR/usr/share/icons"
+    cp -r Assets/linux/hicolor "$PKG_DIR/usr/share/icons/"
 fi
 
 mkdir -p "$PKG_DIR/DEBIAN"
@@ -40,9 +46,11 @@ rm -rf "$PORTABLE_DIR"
 mkdir -p "$PORTABLE_DIR/Assets"
 cp build-linux/Arkiv "$PORTABLE_DIR/Arkiv"
 chmod +x "$PORTABLE_DIR/Arkiv"
-if [ -d "Assets/png" ]; then
-    cp -r Assets/png "$PORTABLE_DIR/Assets/"
-fi
+for d in ui filetypes png; do
+    if [ -d "Assets/$d" ]; then
+        cp -r "Assets/$d" "$PORTABLE_DIR/Assets/"
+    fi
+done
 cat > "$PORTABLE_DIR/Arkiv.sh" <<'EOF'
 #!/usr/bin/env bash
 DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"

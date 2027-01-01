@@ -43,6 +43,7 @@
 #include "AdaptiveEngine.h"
 #include "ZstdEngine.h"
 #include "EngineUpdater.h"
+#include "ArkivTrust.h"
 #include "ArkivGuard.h"
 #include "ArkivTheme.h"
 #include "ArkivControls.h"
@@ -54,6 +55,7 @@
 #include "ArkivPasswordSuite.h"
 #include "ArkivPowerTools.h"
 #include <unordered_set>
+#include <wx/mstream.h>
 
 
 #ifdef _WIN32
@@ -527,6 +529,67 @@ private:
     mutable wxListItemAttr m_rowAttr;
 };
 
+class ArkivProgressBar : public wxPanel {
+public:
+    ArkivProgressBar(wxWindow* parent, wxWindowID id = wxID_ANY, const wxSize& size = wxSize(-1, 14))
+        : wxPanel(parent, id, wxDefaultPosition, size, wxBORDER_NONE) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        Bind(wxEVT_PAINT, &ArkivProgressBar::OnPaint, this);
+    }
+
+    void SetValue(int val) {
+        val = std::max(0, std::min(100, val));
+        if (m_value != val) {
+            m_value = val;
+            Refresh(false);
+        }
+    }
+
+    int GetValue() const { return m_value; }
+
+    void SetThemeColors(const wxColour& trackCol, const wxColour& fillCol, const wxColour& borderCol) {
+        m_trackCol = trackCol;
+        m_fillCol = fillCol;
+        m_borderCol = borderCol;
+        Refresh(false);
+    }
+
+private:
+    int m_value = 0;
+    wxColour m_trackCol{ 24, 28, 34 };
+    wxColour m_fillCol{ 37, 99, 235 };
+    wxColour m_borderCol{ 52, 60, 72 };
+
+    void OnPaint(wxPaintEvent&) {
+        wxAutoBufferedPaintDC dc(this);
+        wxGraphicsContext* gc = wxGraphicsContext::Create(dc);
+        const wxSize sz = GetClientSize();
+        const wxColour parentBg = GetParent() ? GetParent()->GetBackgroundColour() : m_trackCol;
+
+        dc.SetBrush(wxBrush(parentBg));
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.DrawRectangle(0, 0, sz.x, sz.y);
+
+        if (gc) {
+            const double r = sz.y / 2.0;
+            gc->SetBrush(wxBrush(m_trackCol));
+            gc->SetPen(wxPen(m_borderCol, 1));
+            gc->DrawRoundedRectangle(0.5, 0.5, sz.x - 1.0, sz.y - 1.0, r);
+
+            if (m_value > 0) {
+                const double fillW = std::max(sz.y * 1.0, (sz.x - 2.0) * (m_value / 100.0));
+                const double clampedW = std::min(fillW, sz.x - 2.0);
+                const bool rtl = (GetLayoutDirection() == wxLayout_RightToLeft);
+                const double x = rtl ? (sz.x - 1.0 - clampedW) : 1.0;
+
+                gc->SetBrush(wxBrush(m_fillCol));
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->DrawRoundedRectangle(x, 1.0, clampedW, sz.y - 2.0, r);
+            }
+            delete gc;
+        }
+    }
+};
 
 
 class ArkivFrame : public wxFrame {
@@ -537,7 +600,6 @@ public:
             wxDEFAULT_FRAME_STYLE | wxCLIP_CHILDREN) {
         InitLanguages();
         LoadSettings();
-        EnsureDefaultAssociations();
         InitColors();
         SetBackgroundColour(m_colBgDark);
         BuildInterface();
@@ -594,12 +656,26 @@ public:
             }
             });
         Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& e) {
-            if (e.ControlDown() && (e.GetKeyCode() == 'K' || e.GetKeyCode() == 'k')) {
+            const int code = e.GetKeyCode();
+            if (e.ControlDown() && (code == 'K' || code == 'k')) {
                 ShowCommandPalette();
                 return;
             }
+            if ((code == WXK_F3 || (e.ControlDown() && (code == 'F' || code == 'f'))) && m_activeTab == 0 && m_txtPreviewSearch && m_txtPreviewSearch->IsShown()) {
+                m_txtPreviewSearch->SetFocus();
+                m_txtPreviewSearch->SelectAll();
+                return;
+            }
+            if (code == WXK_F2 && m_activeTab == 0 && m_archivePreview && m_archivePreview->GetSelectedItemCount() == 1) {
+                long sel = m_archivePreview->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+                if (sel != -1) {
+                    m_archivePreview->EditLabel(sel);
+                    return;
+                }
+            }
             e.Skip();
             });
+
 
         ApplyLanguage();
         LoadRecentArchives();
@@ -633,6 +709,7 @@ private:
     wxTextCtrl* m_previewTextCtrl = nullptr;
     wxStaticText* m_previewFileInfo = nullptr;
     wxStaticText* m_lblFilesCount = nullptr;
+    FlatButton* m_btnArcInfo = nullptr;
     wxTextCtrl* m_txtPreviewSearch = nullptr;
     FlatButton* m_btnAbout = nullptr;
     std::vector<ArchiveEntry> m_allEntries;
@@ -669,10 +746,11 @@ private:
     wxCheckBox* m_chkRecovery = nullptr;
     std::atomic<unsigned long long> m_clipClearGen{ 0 };
 
+
     wxStaticText* m_lblSetTitle = nullptr, * m_lblSetTheme = nullptr, * m_lblSetLang = nullptr, * m_lblStatus = nullptr, * m_lblHashTitle = nullptr;
     CenteredComboBox* m_choiceLang = nullptr;
     FlatButton* m_btnContextMenu = nullptr;
-    wxGauge* m_progressBar = nullptr;
+    ArkivProgressBar* m_progressBar = nullptr;
     FlatButton* m_btnPauseResume = nullptr;
     FlatButton* m_btnCancelOp = nullptr;
     bool m_isPaused = false;
@@ -687,21 +765,14 @@ private:
     wxStaticText* m_lblDeleteAfter = nullptr;
     wxStaticText* m_lblEcoMode = nullptr;
     wxStaticText* m_lblRecovery = nullptr;
+    wxCheckBox* m_chkEncryptNames = nullptr;
+    wxStaticText* m_lblEncryptNames = nullptr;
 
 
     static void WipeMemoryString(wxString& s) {
-        if (s.IsEmpty()) return;
-        std::wstring ws = s.ToStdWstring();
-        if (!ws.empty()) {
-#ifdef _WIN32
-            SecureZeroMemory(&ws[0], ws.size() * sizeof(wchar_t));
-#else
-            volatile wchar_t* p = &ws[0];
-            for (size_t i = 0; i < ws.size(); ++i) p[i] = 0;
-#endif
-        }
-        s.Clear();
+        ArkivSecurity::WipeMemoryString(s);
     }
+
 
     static bool SecureWipeFile(const wxString& filePath) {
         wxFile f;
@@ -1063,53 +1134,106 @@ private:
     wxString RecentPlaceholder() const { return m_langs.at(m_langIdx).recentHint; }
     wxBitmap GrayIcon(const wxString& name) const { return CreateFlatIcon(name, 17, m_colBtnGray, m_colTextWhite); }
 
-    static void EnsureDefaultAssociations() {
-#ifdef _WIN32
-        const wxString exe = wxStandardPaths::Get().GetExecutablePath();
-        const wxString ico = wxFileName(exe).GetPath() + "\\Assets\\windows\\arkiv.ico";
+    static int GetResourceIdForExt(const wxString& extLower) {
+        if (extLower == ".zip") return 102;
+        if (extLower == ".7z")  return 103;
+        if (extLower == ".rar") return 104;
+        if (extLower == ".tar") return 105;
+        if (extLower == ".gz")  return 106;
+        if (extLower == ".xz")  return 107;
+        if (extLower == ".bz2") return 108;
+        if (extLower == ".zst") return 109;
+        if (extLower == ".tgz") return 110;
+        if (extLower == ".iso") return 111;
+        if (extLower == ".cab") return 112;
+        return 113; // أيقونة ARC العامة لباقي صيغ الأرشيف
+    }
+
+    static bool WriteRegStringValue(wxRegKey::StdKey root, const wxString& key,
+                                   const wxString& valueName, const wxString& value) {
+        wxRegKey reg(root, key);
+        if (!reg.Create()) return false;
+        return reg.SetValue(valueName, value);
+    }
+
+    static bool WriteRegDwordValue(wxRegKey::StdKey root, const wxString& key,
+                                   const wxString& valueName, long value) {
+        wxRegKey reg(root, key);
+        if (!reg.Create()) return false;
+        return reg.SetValue(valueName, value);
+    }
+
+    static void EnsureDefaultAssociationsForRoot(wxRegKey::StdKey root, const wxString& exe) {
         struct Verb { const wchar_t* key; const wchar_t* title; const wchar_t* args; };
         const Verb verbs[] = {
             { L"Arkiv.Open", L"Open with Arkiv", L"--open" },
             { L"Arkiv.ExtractHere", L"Extract here with Arkiv", L"--extract-here" },
             { L"Arkiv.ExtractTo", L"Extract to folder with Arkiv", L"--extract" }
         };
+        const wxString appIcon = wxString::Format("\"%s\",-101", exe);
+        const wxString progId = "Arkiv.Archive";
+
+        // Generic ProgID / application registration.
+        WriteRegStringValue(root, "Software\\Classes\\" + progId, "", "Arkiv Archive");
+        WriteRegDwordValue(root, "Software\\Classes\\" + progId, "EditFlags", 0x00010000);
+        WriteRegStringValue(root, "Software\\Classes\\" + progId + "\\DefaultIcon", "", appIcon);
+        WriteRegStringValue(root, "Software\\Classes\\" + progId + "\\shell\\open\\command", "",
+            "\"" + exe + "\" \"%1\"");
+        WriteRegStringValue(root, "Software\\Classes\\Applications\\Arkiv.exe", "FriendlyAppName", "Arkiv");
+        WriteRegDwordValue(root, "Software\\Classes\\Applications\\Arkiv.exe", "EditFlags", 0x00010000);
+        WriteRegStringValue(root, "Software\\Classes\\Applications\\Arkiv.exe\\DefaultIcon", "", appIcon);
+        WriteRegStringValue(root, "Software\\Classes\\Applications\\Arkiv.exe\\shell\\open\\command", "",
+            "\"" + exe + "\" \"%1\"");
+        WriteRegStringValue(root, "Software\\Arkiv\\Capabilities", "ApplicationName", "Arkiv");
+        WriteRegStringValue(root, "Software\\Arkiv\\Capabilities", "ApplicationDescription",
+            "Archive manager for ZIP, 7z, RAR and more");
+        WriteRegStringValue(root, "Software\\Arkiv\\Capabilities", "ApplicationIcon", appIcon);
+        WriteRegStringValue(root, "Software\\RegisteredApplications", "Arkiv",
+            "Software\\Arkiv\\Capabilities");
+
         for (const wchar_t* extW : arkiv::kArchiveExtensions) {
             const wxString ext(extW);
-            if (wxFileExists(ico)) {
-                wxRegKey ik(wxRegKey::HKCU, "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon");
-                if (ik.Create()) ik.SetValue("", "\"" + ico + "\",0");
-            }
+            const wxString extLower = ext.Lower();
+            const int resId = GetResourceIdForExt(extLower);
+            const wxString iconRef = wxString::Format("\"%s\",-%d", exe, resId);
+            const wxString extProgId = "Arkiv" + extLower; // e.g. Arkiv.7z
+            const wxString extUpper = wxString(ext).Upper();
+            const wxString displayName = "Arkiv " + extUpper.Mid(1) + " Archive";
+
+            // Per-extension ProgID with its own icon resource (-102..-113).
+            WriteRegStringValue(root, "Software\\Classes\\" + extProgId, "", displayName);
+            WriteRegDwordValue(root, "Software\\Classes\\" + extProgId, "EditFlags", 0x00010000);
+            WriteRegStringValue(root, "Software\\Classes\\" + extProgId + "\\DefaultIcon", "", iconRef);
+            WriteRegStringValue(root, "Software\\Classes\\" + extProgId + "\\shell\\open\\command", "",
+                "\"" + exe + "\" \"%1\"");
+            WriteRegStringValue(root, "Software\\Classes\\" + extLower + "\\OpenWithProgids",
+                extProgId, "");
+            WriteRegStringValue(root, "Software\\Arkiv\\Capabilities\\FileAssociations", ext, extProgId);
+
+            // Legacy SystemFileAssociations fallback icon and context-menu verbs.
+            WriteRegStringValue(root, "Software\\Classes\\SystemFileAssociations\\" + ext + "\\DefaultIcon", "", iconRef);
             for (const auto& v : verbs) {
-                wxString k = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(v.key);
-                wxRegKey regIt(wxRegKey::HKCU, k);
-                if (regIt.Create()) {
-
-
-
-
-
-                    regIt.SetValue("", wxString(v.title));
-                    if (wxFileExists(ico)) regIt.SetValue("Icon", "\"" + ico + "\",0");
-                }
-                wxRegKey regCmd(wxRegKey::HKCU, k + "\\command");
-                if (regCmd.Create()) {
-                    regCmd.SetValue("", "\"" + exe + "\" " + wxString(v.args) + " \"%1\"");
-
-
-
-
-
-
-                }
+                const wxString key = "Software\\Classes\\SystemFileAssociations\\" + ext + "\\shell\\" + wxString(v.key);
+                WriteRegStringValue(root, key, "", wxString(v.title));
+                WriteRegStringValue(root, key, "Icon", appIcon);
+                WriteRegStringValue(root, key + "\\command", "",
+                    "\"" + exe + "\" " + wxString(v.args) + " \"%1\"");
             }
         }
-#endif
     }
 
+    static void EnsureDefaultAssociations() {
+#ifdef _WIN32
+        const wxString exe = wxStandardPaths::Get().GetExecutablePath();
+        // Current user first (always writable and takes precedence), then machine
+        // registration if elevated. Failures on HKLM are ignored.
+        EnsureDefaultAssociationsForRoot(wxRegKey::HKCU, exe);
+        EnsureDefaultAssociationsForRoot(wxRegKey::HKLM, exe);
 
-
-
-
+        // Refresh Explorer icon cache immediately and synchronously.
+        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+#endif
+    }
 
 
     static bool QueryContextMenuInstalled() {
@@ -1289,16 +1413,17 @@ private:
         m_langIdx = config.ReadLong("LangIndex", 0);
         if (m_langIdx < 0 || m_langIdx >= (int)m_langs.size()) m_langIdx = 0;
         m_isDarkTheme = IsSystemDarkTheme();
-        m_openAfterExt = config.ReadBool("OpenAfterExtract", true);
+        m_openAfterExt = config.ReadBool("OpenAfterExtract", false);
         const bool ecoSaved = config.ReadBool("EcoMode", false);
         ArkivCore::AdaptiveEngine::SetGlobalEcoMode(ecoSaved);
-        
+
         long w = config.ReadLong("Width", 1000), h = config.ReadLong("Height", 750);
         if (w < 730) w = 730;
         if (h < 560) h = 560;
         SetSize(740, 605);
         Centre();
     }
+
     void SaveSettings() {
         wxConfig config("Arkiv");
         config.Write("LangIndex", (long)m_langIdx);
@@ -1467,8 +1592,9 @@ private:
         m_rootPanel->SetBackgroundColour(m_colBgDark);
         wxBoxSizer* rootSizer = new wxBoxSizer(wxVERTICAL);
 
-        // --- Top Bar ---
+        // --- Top Bar (Fixed LTR alignment across all languages) ---
         m_topBar = new wxPanel(m_rootPanel, wxID_ANY, wxDefaultPosition, wxSize(-1, 64), wxCLIP_CHILDREN);
+        m_topBar->SetLayoutDirection(wxLayout_LeftToRight);
         m_topBar->SetBackgroundStyle(wxBG_STYLE_PAINT);
         m_topBar->SetBackgroundColour(m_colTopBlue);
 
@@ -1481,31 +1607,56 @@ private:
         }
 #endif
 
-        wxString pngPath;
-        const wxString pngCandidates[] = {
-            baseDir + "/Assets/png/arkiv-256.png",
-            baseDir + "/../share/arkiv/Assets/png/arkiv-256.png",
-            baseDir + "/../Resources/Assets/png/arkiv-256.png",
-            "/usr/share/arkiv/Assets/png/arkiv-256.png",
+        // 1. تحميل أيقونة التطبيق الرئيسية (للأنظمة الأخرى أو كاحتياطي)
+        const wxString appPngCandidates[] = {
+            baseDir + "/Assets/linux/hicolor/256x256/apps/arkiv.png",
+            baseDir + "/../share/icons/hicolor/256x256/apps/arkiv.png",
+            baseDir + "/../Resources/Assets/macos/arkiv_1024.png",
             "/usr/share/icons/hicolor/256x256/apps/arkiv.png"
         };
-        for (const auto& cand : pngCandidates) {
-            if (wxFileExists(cand)) { pngPath = cand; break; }
-        }
-
-        wxBitmap logoBitmap;
-        if (!pngPath.IsEmpty() && wxFileExists(pngPath)) {
-            wxImage img(pngPath, wxBITMAP_TYPE_PNG);
-            if (img.IsOk()) {
-                if (!GetIcon().IsOk()) {
+        for (const auto& cand : appPngCandidates) {
+            if (wxFileExists(cand)) {
+                wxImage appImg(cand, wxBITMAP_TYPE_PNG);
+                if (appImg.IsOk() && !GetIcon().IsOk()) {
                     wxIcon icon;
-                    icon.CopyFromBitmap(wxBitmap(img));
+                    icon.CopyFromBitmap(wxBitmap(appImg));
                     SetIcon(icon);
                 }
-                logoBitmap = wxBitmap(img);
+                break;
             }
         }
 
+        // 2. تحميل شعار الشريط العلوي النظيف (بدون شارة Arkiv السفلية) من الموارد أو القرص
+        wxBitmap logoBitmap;
+        wxImage headerImg;
+#ifdef _WIN32
+        HRSRC hRes = FindResourceW(nullptr, MAKEINTRESOURCEW(201), RT_RCDATA);
+        if (hRes) {
+            HGLOBAL hMem = LoadResource(nullptr, hRes);
+            DWORD resSize = SizeofResource(nullptr, hRes);
+            const void* resData = LockResource(hMem);
+            if (resData && resSize > 0) {
+                wxMemoryInputStream memStream(resData, resSize);
+                headerImg.LoadFile(memStream, wxBITMAP_TYPE_PNG);
+            }
+        }
+#endif
+        if (!headerImg.IsOk()) {
+            const wxString headerCandidates[] = {
+                baseDir + "/Assets/ui/header_logo@2x.png",
+                baseDir + "/Assets/ui/header_logo.png",
+                baseDir + "/../Resources/Assets/ui/header_logo@2x.png",
+                "/usr/share/arkiv/Assets/ui/header_logo@2x.png"
+            };
+            for (const auto& cand : headerCandidates) {
+                if (wxFileExists(cand) && headerImg.LoadFile(cand, wxBITMAP_TYPE_PNG)) {
+                    break;
+                }
+            }
+        }
+        if (headerImg.IsOk()) {
+            logoBitmap = wxBitmap(headerImg);
+        }
 
         m_topBar->Bind(wxEVT_PAINT, [this, logoBitmap](wxPaintEvent&) {
             wxAutoBufferedPaintDC dc(m_topBar);
@@ -1515,92 +1666,64 @@ private:
             if (!gc) return;
             gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
 
-            // Arkiv identity: deep royal-blue gradient with a restrained cyan highlight.
-            wxGraphicsGradientStops stops(wxColour(12, 73, 174), wxColour(5, 43, 126));
-            stops.Add(wxColour(20, 105, 222), 0.48f);
-            wxGraphicsBrush barGrad = gc->CreateLinearGradientBrush(0, 0, 0, sz.GetHeight(), stops);
+            // تدرج أزرق ملكي هادئ ومتناسق مع Windows 11
+            wxGraphicsGradientStops stops(wxColour(24, 78, 196), wxColour(37, 99, 235));
+            wxGraphicsBrush barGrad = gc->CreateLinearGradientBrush(0, 0, sz.GetWidth(), 0, stops);
             gc->SetBrush(barGrad);
             gc->SetPen(*wxTRANSPARENT_PEN);
             gc->DrawRectangle(0, 0, sz.GetWidth(), sz.GetHeight());
 
-            // Subtle top sheen and lower edge, avoiding an overly glossy appearance.
-            gc->SetPen(wxPen(wxColour(155, 220, 255, 125), 1.0));
-            gc->StrokeLine(0, 1.0, sz.GetWidth(), 1.0);
-            gc->SetPen(wxPen(wxColour(2, 25, 82, 210), 1.2));
-            gc->StrokeLine(0, sz.GetHeight() - 1.0, sz.GetWidth(), sz.GetHeight() - 1.0);
+            // خط علوي مضيء خفيف وخط سفلي رفيع جداً للفصل عن المحتوى
+            gc->SetPen(wxPen(wxColour(147, 197, 253, 85), 1.0));
+            gc->StrokeLine(0, 0.5, sz.GetWidth(), 0.5);
+            gc->SetPen(wxPen(wxColour(15, 35, 95, 180), 1.0));
+            gc->StrokeLine(0, sz.GetHeight() - 0.5, sz.GetWidth(), sz.GetHeight() - 0.5);
 
-            const bool isRTL = (!m_langs.empty() && m_langs[m_langIdx].isRTL);
-            const double tileW = 46.0;
-            const double tileH = 46.0;
-            const double tileY = (sz.GetHeight() - tileH) / 2.0;
-            const double radius = 13.0;
+            // موضع ثابت للشعار والاسم على اليسار بنسبة متناسقة
+            const double iconSize = 30.0;
+            const double iconX = 18.0;
+            const double iconY = (sz.GetHeight() - iconSize) / 2.0;
+
+            if (logoBitmap.IsOk()) {
+                gc->SetInterpolationQuality(wxINTERPOLATION_BEST);
+                gc->DrawBitmap(logoBitmap, iconX, iconY, iconSize, iconSize);
+            }
 
             wxFont brandFont = GetFont();
-            brandFont.SetPointSize(20);
+            brandFont.SetPointSize(22);
             brandFont.SetWeight(wxFONTWEIGHT_BOLD);
             gc->SetFont(brandFont, *wxWHITE);
             double tw = 0, th = 0;
             gc->GetTextExtent("Arkiv", &tw, &th);
-            const double textY = (sz.GetHeight() - th) / 2.0;
 
-            double tileX = 0.0, textX = 0.0, sepX = 0.0;
-            if (isRTL) {
-                tileX = sz.GetWidth() - 14.0 - tileW;
-                textX = tileX - 12.0 - tw;
-                sepX = textX - 17.0;
-            }
-            else {
-                tileX = 14.0;
-                textX = tileX + tileW + 12.0;
-                sepX = textX + tw + 17.0;
-            }
+            const double textX = iconX + iconSize + 10.0;
+            const double textY = (sz.GetHeight() - th) / 2.0 - 1.0;
+            const double sepX = textX + tw + 18.0;
 
-            // Soft shadow + inset frame make the app mark feel integrated with the toolbar.
-            gc->SetBrush(wxBrush(wxColour(0, 18, 72, 100)));
-            gc->SetPen(*wxTRANSPARENT_PEN);
-            gc->DrawRoundedRectangle(tileX + 1.0, tileY + 2.0, tileW, tileH, radius);
-            wxGraphicsBrush tileGrad = gc->CreateLinearGradientBrush(
-                tileX, tileY, tileX, tileY + tileH,
-                wxColour(72, 170, 255, 235), wxColour(8, 69, 174, 235));
-            gc->SetBrush(tileGrad);
-            gc->SetPen(wxPen(wxColour(155, 225, 255, 220), 1.3));
-            gc->DrawRoundedRectangle(tileX, tileY, tileW, tileH, radius);
-            gc->SetPen(wxPen(wxColour(255, 255, 255, 70), 1.0));
-            gc->StrokeLine(tileX + 9.0, tileY + 3.0, tileX + tileW - 9.0, tileY + 3.0);
-
-            if (logoBitmap.IsOk()) {
-                gc->SetInterpolationQuality(wxINTERPOLATION_BEST);
-                gc->DrawBitmap(logoBitmap, tileX + 3.0, tileY + 3.0, 40.0, 40.0);
-            }
-
-            // Crisp wordmark with a restrained shadow for legibility.
-            gc->SetFont(brandFont, wxColour(0, 18, 72, 145));
-            gc->DrawText("Arkiv", textX, textY + 1.2);
-            gc->SetFont(brandFont, wxColour(250, 253, 255));
+            // اسم البرنامج بخط أبيض ناصع مع ظل خفيف جداً للوضوح
+            gc->SetFont(brandFont, wxColour(10, 30, 90, 110));
+            gc->DrawText("Arkiv", textX, textY + 1.0);
+            gc->SetFont(brandFont, *wxWHITE);
             gc->DrawText("Arkiv", textX, textY);
 
-            gc->SetPen(wxPen(wxColour(125, 215, 255, 165), 1.2));
-            gc->StrokeLine(sepX, 13.0, sepX, sz.GetHeight() - 13.0);
-            gc->SetPen(wxPen(wxColour(255, 255, 255, 45), 1.0));
-            gc->StrokeLine(sepX + 2.0, 15.0, sepX + 2.0, sz.GetHeight() - 15.0);
-
-            
-        });
-
-
-
+            // فاصل عمودي رفيع وأنيق بين الشعار والتبويبات
+            gc->SetPen(wxPen(wxColour(255, 255, 255, 75), 1.0));
+            gc->StrokeLine(sepX, 15.0, sepX, sz.GetHeight() - 15.0);
+            });
 
         wxBoxSizer* topSizer = new wxBoxSizer(wxHORIZONTAL);
 
-        m_btnTabExtract = CreateStyledButton(m_topBar, ID_TAB_EXTRACT, "", wxColour(44, 108, 224), wxSize(154, 42));
+        m_btnTabExtract = CreateStyledButton(m_topBar, ID_TAB_EXTRACT, "", wxColour(44, 108, 224), wxSize(150, 42));
         m_btnTabExtract->SetBitmap(CreateFlatIcon("extract", 20));
         m_btnTabExtract->SetTopTabStyle(true);
-        m_btnTabCompress = CreateStyledButton(m_topBar, ID_TAB_COMPRESS, "", m_colTopBlue, wxSize(154, 42));
-        m_btnTabCompress->SetBitmap(CreateFlatIcon("compress", 20));
-        m_btnTabSettings = CreateStyledButton(m_topBar, ID_TAB_SETTINGS, "", m_colTopBlue, wxSize(154, 42));
-        m_btnTabSettings->SetBitmap(CreateFlatIcon("settings", 20, m_colTopBlue));
-        m_btnTabSettings->SetTopTabStyle(true);
 
+        m_btnTabCompress = CreateStyledButton(m_topBar, ID_TAB_COMPRESS, "", m_colTopBlue, wxSize(150, 42));
+        m_btnTabCompress->SetBitmap(CreateFlatIcon("compress", 20));
+        m_btnTabCompress->SetTopTabStyle(true);
+
+        m_btnTabSettings = CreateStyledButton(m_topBar, ID_TAB_SETTINGS, "", m_colTopBlue, wxSize(150, 42));
+        m_btnTabSettings->SetBitmap(CreateFlatIcon("settings", 20));
+        m_btnTabSettings->SetTopTabStyle(true);
 
         wxFont tabFont = m_btnTabExtract->GetFont();
         tabFont.SetPointSize(10);
@@ -1609,13 +1732,15 @@ private:
         m_btnTabCompress->SetFont(tabFont);
         m_btnTabSettings->SetFont(tabFont);
 
-        topSizer->AddSpacer(135);
+        topSizer->AddSpacer(148);
         topSizer->AddStretchSpacer(1);
         topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
         topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
         topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
         topSizer->AddStretchSpacer(1);
         m_topBar->SetSizer(topSizer);
+
+
 
         // --- Main Book ---
         m_book = new wxSimplebook(m_rootPanel);
@@ -1626,10 +1751,11 @@ private:
 
         // --- Footer ---
         wxBoxSizer* footerSizer = new wxBoxSizer(wxHORIZONTAL);
-        m_lblStatus = new wxStaticText(m_rootPanel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+        m_lblStatus = new wxStaticText(m_rootPanel, wxID_ANY, "", wxDefaultPosition, wxSize(220, -1), wxST_ELLIPSIZE_END);
         m_lblStatus->SetForegroundColour(m_colTextMuted);
         wxFont stFont = m_lblStatus->GetFont(); stFont.SetPointSize(10); stFont.SetWeight(wxFONTWEIGHT_BOLD); m_lblStatus->SetFont(stFont);
-        m_progressBar = new wxGauge(m_rootPanel, wxID_ANY, 100, wxDefaultPosition, wxSize(140, 12), wxGA_HORIZONTAL | wxGA_SMOOTH);
+        m_progressBar = new ArkivProgressBar(m_rootPanel, wxID_ANY, wxSize(180, 14));
+        m_progressBar->SetThemeColors(m_colInputDark, m_colBtnBlue, m_isDarkTheme ? wxColour(55, 65, 81) : wxColour(200, 206, 214));
         m_progressBar->Hide();
 
         m_btnPauseResume = CreateStyledButton(m_rootPanel, wxID_ANY, Tr("إيقاف مؤقت", "Pause"), m_colBtnGray, wxSize(88, 28));
@@ -1665,16 +1791,18 @@ private:
 #endif
             });
 
-        footerSizer->Add(m_lblStatus, 1, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 12);
+        footerSizer->Add(m_lblStatus, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 12);
         footerSizer->Add(m_btnPauseResume, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
         footerSizer->Add(m_btnCancelOp, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
-        footerSizer->Add(m_progressBar, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
+        footerSizer->Add(m_progressBar, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 14);
 
         rootSizer->Add(m_topBar, 0, wxEXPAND);
         rootSizer->Add(m_book, 1, wxEXPAND | wxALL, 10);
         rootSizer->Add(footerSizer, 0, wxEXPAND | wxBOTTOM | wxTOP, 8);
         m_rootPanel->SetSizer(rootSizer);
 }
+
+
 
 void UpdateExtractButtonLabel() {
     if (!m_btnStartExt) return;
@@ -1767,11 +1895,11 @@ void UpdateExtractButtonLabel() {
         m_btnTestArc->SetMinSize(wxSize(108, 36));
         m_btnTestArc->SetBitmap(GrayIcon("check"));
 
-        m_btnAddArc = CreateStyledButton(page, wxID_ANY, Tr("إضافة...", "Add..."), m_colBtnGray, wxSize(98, 36));
+        m_btnAddArc = CreateStyledButton(page, wxID_ANY, Tr("إضافة...\xE2\x80\x8F", "Add..."), m_colBtnGray, wxSize(98, 36));
         m_btnAddArc->SetMinSize(wxSize(98, 36));
         m_btnAddArc->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnAddToExistingArchive(); });
 
-        m_btnConvertArc = CreateStyledButton(page, wxID_ANY, Tr("تحويل...", "Convert..."), m_colBtnGray, wxSize(102, 36));
+        m_btnConvertArc = CreateStyledButton(page, wxID_ANY, Tr("تحويل...\xE2\x80\x8F", "Convert..."), m_colBtnGray, wxSize(102, 36));
         m_btnConvertArc->SetMinSize(wxSize(102, 36));
         m_btnConvertArc->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnConvertArchiveDialog(); });
 
@@ -2128,9 +2256,142 @@ void UpdateExtractButtonLabel() {
         auto* previewFooterRow = new wxBoxSizer(wxHORIZONTAL);
 
         m_lblFilesCount = new wxStaticText(page, wxID_ANY, "");
+        m_lblFilesCount->SetLayoutDirection(m_langs[m_langIdx].isRTL ? wxLayout_RightToLeft : wxLayout_LeftToRight);
         m_lblFilesCount->SetForegroundColour(m_colTextWhite);
         wxFont cntFont = m_lblFilesCount->GetFont(); cntFont.SetPointSize(9); cntFont.SetWeight(wxFONTWEIGHT_BOLD);
         m_lblFilesCount->SetFont(cntFont);
+
+        m_btnArcInfo = CreateStyledButton(page, wxID_ANY, "i", m_colBtnGray, wxSize(32, 32));
+        wxFont arcInfoBtnFont = m_btnArcInfo->GetFont(); arcInfoBtnFont.SetPointSize(11); arcInfoBtnFont.SetWeight(wxFONTWEIGHT_BOLD);
+        m_btnArcInfo->SetFont(arcInfoBtnFont);
+        m_btnArcInfo->SetToolTip(Tr("معلومات الأرشيف", "Archive Information"));
+        m_btnArcInfo->Hide();
+        m_btnArcInfo->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+            const wxString arcPath = m_txtExtFile ? m_txtExtFile->GetValue().Trim() : wxString();
+            if (arcPath.IsEmpty() || !wxFileExists(arcPath)) return;
+
+            wxFileName fn(arcPath);
+            size_t totalFiles = 0, totalDirs = 0;
+            uint64_t totalRaw = 0;
+            for (const auto& e : m_allEntries) {
+                if (e.directory) ++totalDirs;
+                else { ++totalFiles; totalRaw += e.bytes; }
+            }
+
+            uint64_t packedSize = 0;
+            wxULongLong sz = wxFileName::GetSize(arcPath);
+            if (sz != wxInvalidSize) packedSize = sz.GetValue();
+
+            int ratioPct = 0;
+            if (totalRaw > 0 && totalRaw >= packedSize) {
+                ratioPct = static_cast<int>(((totalRaw - packedSize) * 100ULL) / totalRaw);
+            }
+
+            const bool rtl = m_langs[m_langIdx].isRTL;
+            const wxString rlm = rtl ? wxString(L"") : wxString("");
+            const wxString lre = rtl ? wxString(L"\u202A") : wxString("");
+            const wxString pdf = rtl ? wxString(L"\u202C") : wxString("");
+
+            auto formatBytesSafe = [this, &lre, &pdf](uint64_t b) {
+                return lre + FormatBytes(b) + pdf;
+                };
+
+            const bool hasPass = (m_txtExtPass && !m_txtExtPass->GetValue().IsEmpty());
+            const bool hasRec = wxFileExists(arcPath + ".arkrec");
+
+            struct InfoRow { wxString key; wxString val; bool dividerAfter = false; };
+            std::vector<InfoRow> rows = {
+                { rlm + Tr("الملف:", "File Name:"), lre + fn.GetFullName() + pdf, false },
+                { rlm + Tr("الصيغة:", "Format:"), lre + fn.GetExt().Upper() + pdf, false },
+                { rlm + Tr("المحتويات:", "Contents:"), rlm + wxString::Format(Tr("%zu ملف، %zu مجلد", "%zu files, %zu folders"), totalFiles, totalDirs), true },
+                { rlm + Tr("الحجم الأصلي:", "Original Size:"), formatBytesSafe(totalRaw), false },
+                { rlm + Tr("الحجم المضغوط:", "Packed Size:"), formatBytesSafe(packedSize), false },
+                { rlm + Tr("نسبة التوفير:", "Compression Ratio:"), lre + wxString::Format("%d%%", ratioPct) + pdf, true },
+                { rlm + Tr("التشفير:", "Encryption:"), rlm + (hasPass ? Tr("محمي بكلمة مرور", "Password Protected") : Tr("غير مشفر", "None")), false },
+                { rlm + Tr("سجل الإصلاح:", "Recovery Record:"), rlm + (hasRec ? Tr("متوفر ومفعّل (.arkrec)", "Available (.arkrec)") : Tr("غير موجود", "Not present")), false }
+            };
+
+
+            auto pal = arkiv::ThemePalette::Create(m_isDarkTheme);
+            wxDialog dlg(this, wxID_ANY, Tr("معلومات الأرشيف", "Archive Information"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE);
+            dlg.SetLayoutDirection(rtl ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+            arkiv::ApplyWindowTheme(&dlg, pal.bgDark, m_isDarkTheme, GetIcon());
+
+            wxPanel* panel = new wxPanel(&dlg);
+            panel->SetLayoutDirection(rtl ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+            panel->SetBackgroundColour(pal.bgDark);
+
+            wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
+            wxPanel* card = new wxPanel(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
+            card->SetLayoutDirection(rtl ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+            card->SetBackgroundColour(pal.inputDark);
+            wxBoxSizer* cardSizer = new wxBoxSizer(wxVERTICAL);
+
+            wxFont keyFont = GetFont(); keyFont.SetPointSize(10);
+            wxFont valFont = keyFont; valFont.SetWeight(wxFONTWEIGHT_BOLD);
+
+            wxString copySummary;
+            for (const auto& r : rows) {
+                copySummary += r.key + " " + r.val + "\n";
+                wxBoxSizer* rowSizer = new wxBoxSizer(wxHORIZONTAL);
+
+                // wxALIGN_LEFT في وضع RTL يضع النص في البداية المنطقية (أقصى اليمين)
+                wxStaticText* lblKey = new wxStaticText(card, wxID_ANY, r.key, wxDefaultPosition, wxSize(130, -1), wxALIGN_LEFT);
+                lblKey->SetForegroundColour(pal.textMuted);
+                lblKey->SetFont(keyFont);
+
+                // وضع القيم على الطرف المقابل (أقصى اليسار في RTL وأقصى اليمين في LTR، أو البداية المنطقية حسب تفضيلك)
+                wxStaticText* lblVal = new wxStaticText(card, wxID_ANY, r.val, wxDefaultPosition, wxSize(250, -1), wxALIGN_RIGHT | wxST_ELLIPSIZE_MIDDLE);
+                lblVal->SetForegroundColour(pal.textWhite);
+                lblVal->SetFont(valFont);
+                lblVal->SetToolTip(r.val);
+
+                rowSizer->Add(lblKey, 0, wxALIGN_CENTER_VERTICAL);
+                rowSizer->AddSpacer(12);
+                rowSizer->Add(lblVal, 1, wxALIGN_CENTER_VERTICAL);
+                cardSizer->Add(rowSizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, 8);
+
+                if (r.dividerAfter) {
+                    wxPanel* line = new wxPanel(card, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
+                    line->SetBackgroundColour(m_isDarkTheme ? wxColour(52, 60, 72) : wxColour(210, 216, 224));
+                    cardSizer->Add(line, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, 4);
+                }
+            }
+
+
+            card->SetSizer(cardSizer);
+            mainSizer->Add(card, 1, wxEXPAND | wxALL, 18);
+
+            wxBoxSizer* btnRow = new wxBoxSizer(wxHORIZONTAL);
+            FlatButton* btnCopy = new FlatButton(panel, wxID_ANY, Tr("نسخ", "Copy"), wxNullBitmap, pal.btnGray, pal.textWhite, wxSize(105, 34));
+            FlatButton* btnOk = new FlatButton(panel, wxID_OK, Tr("حسناً", "OK"), wxNullBitmap, pal.btnBlue, *wxWHITE, wxSize(115, 34));
+            btnCopy->SetFont(valFont);
+            btnOk->SetFont(valFont);
+
+            btnCopy->Bind(wxEVT_BUTTON, [this, btnCopy, copySummary](wxCommandEvent&) {
+                if (wxTheClipboard->Open()) {
+                    wxTheClipboard->SetData(new wxTextDataObject(wxString(copySummary).Trim()));
+                    wxTheClipboard->Flush();
+                    wxTheClipboard->Close();
+                    btnCopy->SetLabel(Tr("تم النسخ ✓", "Copied ✓"));
+                    btnCopy->Refresh();
+                }
+                });
+            btnOk->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) { dlg.EndModal(wxID_OK); });
+
+            btnRow->Add(btnCopy, 0, wxRIGHT, 10);
+            btnRow->Add(btnOk, 0);
+            mainSizer->Add(btnRow, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxBOTTOM, 18);
+
+            panel->SetSizer(mainSizer);
+            wxBoxSizer* dlgSizer = new wxBoxSizer(wxVERTICAL);
+            dlgSizer->Add(panel, 1, wxEXPAND);
+            dlg.SetSizerAndFit(dlgSizer);
+            dlg.CentreOnParent();
+            dlg.ShowModal();
+            });
+
+
 
         m_txtPreviewSearch = CreateStyledInput(page, wxTE_LEFT);
         const wxString searchHint = Tr("بحث في محتويات الأرشيف...", "Search archive contents...");
@@ -2151,6 +2412,8 @@ void UpdateExtractButtonLabel() {
         searchBox->SetMaxSize(wxSize(260, 34));
 
         previewFooterRow->Add(m_lblFilesCount, 0, wxALIGN_CENTER_VERTICAL);
+        previewFooterRow->AddSpacer(10);
+        previewFooterRow->Add(m_btnArcInfo, 0, wxALIGN_CENTER_VERTICAL);
         previewFooterRow->AddStretchSpacer(1);
         previewFooterRow->Add(searchBox, 0, wxALIGN_CENTER_VERTICAL);
 
@@ -2163,7 +2426,6 @@ void UpdateExtractButtonLabel() {
         m_txtPreviewSearch->Refresh();
         return page;
 }
-
 
     static bool IsAlreadyCompressedExt(const wxString& ext) {
         return ext == "zip" || ext == "7z" || ext == "rar" || ext == "gz" || ext == "xz" ||
@@ -2184,6 +2446,9 @@ void UpdateExtractButtonLabel() {
             if (m_lblCompressEstimate->GetParent()) m_lblCompressEstimate->GetParent()->Layout();
             return;
         }
+
+        const bool rtl = m_langs[m_langIdx].isRTL;
+        m_lblCompressEstimate->SetLayoutDirection(rtl ? wxLayout_RightToLeft : wxLayout_LeftToRight);
 
         const int fmt = m_choiceFormat ? std::max(0, m_choiceFormat->GetSelection()) : 0;
         double ratio = 0.42;
@@ -2214,14 +2479,14 @@ void UpdateExtractButtonLabel() {
             savedPct = static_cast<int>(((m_cmpRawBytes - estBytes) * 100ULL) / m_cmpRawBytes);
         }
 
-
-        const wxString origStr = FormatBytes(m_cmpRawBytes);
-        const wxString estStr = "~" + FormatBytes(estBytes);
-        const wxString pctStr = wxString::Format("~%d%%", savedPct);
+        const wxString rlm = rtl ? wxString(L"") : wxString("");
+        const wxString origStr = rlm + FormatBytes(m_cmpRawBytes) + rlm;
+        const wxString estStr = rlm + "~" + FormatBytes(estBytes) + rlm;
+        const wxString pctStr = rlm + wxString::Format("~%d%%", savedPct) + rlm;
 
         wxString text = wxString::Format(
-            Tr("\xD8\xA7\xD9\x84\xD8\xAD\xD8\xAC\xD9\x85 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB5\xD9\x84\xD9\x8A: %s (%zu \xD9\x85\xD9\x84\xD9\x81)   \xE2\xAC\x85   \xD8\xA7\xD9\x84\xD8\xAD\xD8\xAC\xD9\x85 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAA\xD9\x88\xD9\x82\xD8\xB9 \xD8\xA8\xD8\xB9\xD8\xAF \xD8\xA7\xD9\x84\xD8\xB6\xD8\xBA\xD8\xB7: %s (\xD8\xAA\xD9\x88\xD9\x81\xD9\x8A\xD8\xB1 %s)",
-                "Original size: %s (%zu files)   ->   Estimated after compression: %s (%s saved)"),
+            Tr("الحجم الأصلي: %s (%zu ملف)  |  المتوقع بعد الضغط: %s (توفير %s)",
+                "Original size: %s (%zu files)  |  Estimated after compression: %s (%s saved)"),
             origStr, m_cmpFileCount, estStr, pctStr);
 
         m_lblCompressEstimate->SetLabel(text);
@@ -2229,9 +2494,6 @@ void UpdateExtractButtonLabel() {
         if (m_lblCompressEstimate->GetParent()) m_lblCompressEstimate->GetParent()->Layout();
         ForceRepaintInputs();
     }
-
-
-
 
     void ScheduleCompressEstimate() {
         if (!m_txtCmpSrc) return;
@@ -2314,22 +2576,27 @@ void UpdateExtractButtonLabel() {
     }
     void UpdateRecoverySizeLabel() {
         if (!m_lblRecovery || !m_chkRecovery) return;
-        const wxString baseText = Tr(
-            "إنشاء سجل إصلاح وحماية فلاش USB (موصى به للتخزين الخارجي)",
-            "Create recovery record and USB Shield (Recommended for USB storage)");
+        const bool rtl = m_langs[m_langIdx].isRTL;
+        m_lblRecovery->SetLayoutDirection(rtl ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+
+        const wxString rlm(L"");
+        const wxString baseText = rtl
+            ? (wxString::FromUTF8("إنشاء سجل إصلاح وحماية للتخزين الخارجي (موصى به لفلاش USB") + rlm + ")")
+            : wxString("Create recovery record & USB Shield (Recommended for USB)");
 
         if (!m_chkRecovery->GetValue()) {
-            m_lblRecovery->SetLabel(baseText + " (0 MB)");
+            m_lblRecovery->SetLabel(baseText + " - " + (rtl ? rlm : wxString("")) + "0 MB" + (rtl ? rlm : wxString("")));
         }
         else if (m_cmpRawBytes > 0) {
             const uint64_t estParityBytes = std::max<uint64_t>(65536ULL, m_cmpRawBytes / 20);
-            m_lblRecovery->SetLabel(baseText + wxString::Format(" (~%s)", FormatBytes(estParityBytes)));
+            m_lblRecovery->SetLabel(baseText + " - ~" + (rtl ? rlm : wxString("")) + FormatBytes(estParityBytes) + (rtl ? rlm : wxString("")));
         }
         else {
-            m_lblRecovery->SetLabel(baseText + " (~5%)");
+            m_lblRecovery->SetLabel(baseText + " - ~5%" + (rtl ? rlm : wxString("")));
         }
         if (m_lblRecovery->GetParent()) m_lblRecovery->GetParent()->Layout();
     }
+
 
 
     // --- Compress Page ---
@@ -2460,17 +2727,53 @@ void UpdateExtractButtonLabel() {
             outLbl->SetFont(lblFont);
             outLbl->SetCursor(wxCursor(wxCURSOR_HAND));
             outLbl->Bind(wxEVT_LEFT_DOWN, [outChk](wxMouseEvent&) {
-                if (outChk) {
+                if (outChk && outChk->IsEnabled()) {
                     outChk->SetValue(!outChk->GetValue());
                     wxCommandEvent evt(wxEVT_CHECKBOX, outChk->GetId());
                     evt.SetInt(outChk->GetValue() ? 1 : 0);
                     outChk->GetEventHandler()->ProcessEvent(evt);
                 }
                 });
-            row->Add(outChk, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
+            row->Add(outChk, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 4);
             row->Add(outLbl, 0, wxALIGN_CENTER_VERTICAL);
             return row;
             };
+
+        wxBoxSizer* encNamesRow = makeCleanCheck(m_chkEncryptNames, m_lblEncryptNames);
+        m_chkEncryptNames->SetValue(false);
+        m_chkEncryptNames->Enable(false);
+        if (m_lblEncryptNames) {
+            m_lblEncryptNames->SetForegroundColour(m_isDarkTheme ? wxColour(105, 115, 130) : wxColour(150, 158, 170));
+            m_lblEncryptNames->SetCursor(wxCursor(wxCURSOR_ARROW));
+        }
+
+        auto updateEncNamesState = [this]() {
+            if (!m_chkEncryptNames || !m_choiceFormat || !m_txtCmpPass) return;
+            const int idx = m_choiceFormat->GetSelection();
+            const bool is7z = (idx == 0 || idx == 1 || idx == 9 || idx == 10);
+            const bool hasPass = !m_txtCmpPass->GetValue().IsEmpty();
+            const bool canEnc = is7z && hasPass;
+
+            const bool wasEnabled = m_chkEncryptNames->IsEnabled();
+            m_chkEncryptNames->Enable(canEnc);
+            if (canEnc && !wasEnabled) {
+                m_chkEncryptNames->SetValue(true);
+            }
+            else if (!canEnc) {
+                m_chkEncryptNames->SetValue(false);
+            }
+
+            if (m_lblEncryptNames) {
+                m_lblEncryptNames->SetForegroundColour(canEnc
+                    ? m_colTextWhite
+                    : (m_isDarkTheme ? wxColour(105, 115, 130) : wxColour(150, 158, 170)));
+                m_lblEncryptNames->SetCursor(wxCursor(canEnc ? wxCURSOR_HAND : wxCURSOR_ARROW));
+                m_lblEncryptNames->Refresh();
+            }
+            };
+        m_txtCmpPass->Bind(wxEVT_TEXT, [updateEncNamesState](wxCommandEvent&) { updateEncNamesState(); });
+        m_choiceFormat->Bind(wxEVT_CHOICE, [updateEncNamesState](wxCommandEvent&) { updateEncNamesState(); });
+        updateEncNamesState();
 
         wxBoxSizer* delRow = makeCleanCheck(m_chkDeleteAfter, m_lblDeleteAfter);
         wxBoxSizer* recRow = makeCleanCheck(m_chkRecovery, m_lblRecovery);
@@ -2479,27 +2782,28 @@ void UpdateExtractButtonLabel() {
             UpdateRecoverySizeLabel();
             });
 
+
         formBox->Add(row1, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row2, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(row3, 0, wxEXPAND | wxBOTTOM, 10);
         formBox->Add(m_lblCompressEstimate, 0, wxEXPAND | wxBOTTOM, 8);
-        formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 12);
+        formBox->Add(row4, 0, wxEXPAND | wxBOTTOM, 10);
+        formBox->Add(encNamesRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
         formBox->Add(delRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
         formBox->Add(recRow, 0, wxEXPAND | wxLEFT | wxRIGHT, 4);
 
-        vbox->AddSpacer(12);
-        vbox->Add(m_lblCmpTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 14);
+        vbox->AddSpacer(10);
+        vbox->Add(m_lblCmpTitle, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 12);
         vbox->Add(formBox, 0, wxEXPAND | wxLEFT | wxRIGHT, 24);
 
         page->SetSizer(vbox);
         return page;
-    }
-
+}
 
 
     void OnCheckForUpdates() {
         const LangPack& L = m_langs[m_langIdx];
-        const wxString currentVer = "1.7.1";
+        const wxString currentVer = "1.8.0";
         wxDialog dlg(this, wxID_ANY, Tr("‫تحديث Arkiv‬", "Update Arkiv"),
             wxDefaultPosition, wxSize(460, 235), wxDEFAULT_DIALOG_STYLE);
         dlg.SetLayoutDirection(wxLayout_LeftToRight);
@@ -2663,7 +2967,10 @@ void UpdateExtractButtonLabel() {
                 uc.dwUrlPathLength = (DWORD)path.size();
 
                 bool ok = false;
-                wxString setupPath = wxFileName::GetTempDir() + "\\ArkivSetup-Update.exe";
+                const wxString setupPath = wxFileName::GetTempDir() +
+                    wxString::Format("\\ArkivSetupUpdate-%lu-%llu.exe",
+                        static_cast<unsigned long>(GetCurrentProcessId()),
+                        static_cast<unsigned long long>(wxGetUTCTimeMillis().GetValue()));
 
                 if (WinHttpCrackUrl(urlCopy.wc_str(), 0, 0, &uc)) {
                     HINTERNET hSession = WinHttpOpen(L"Arkiv-Updater/1.4", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
@@ -2714,7 +3021,20 @@ void UpdateExtractButtonLabel() {
                     }
                 }
 
-                wxTheApp->CallAfter([this, aliveDlg, ok, setupPath, gauge, lblMsg, panel, &dlg]() {
+                bool signatureInvalid = false;
+                if (ok && wxFileExists(setupPath)) {
+                    wxString trustError;
+                    if (!ArkivSecurity::VerifyAuthenticodeSignature(setupPath, trustError)) {
+                        ok = false;
+                        signatureInvalid = true;
+                        wxRemoveFile(setupPath);
+                    }
+                }
+                if (!ok && wxFileExists(setupPath)) {
+                    wxRemoveFile(setupPath);
+                }
+
+                wxTheApp->CallAfter([this, aliveDlg, ok, signatureInvalid, setupPath, gauge, lblMsg, panel, &dlg]() {
                     if (!aliveDlg->load()) return;
                     if (ok && wxFileExists(setupPath)) {
                         lblMsg->SetLabel(Tr("جاري تشغيل المثبّت لتحديث Arkiv...", "Launching installer to update Arkiv..."));
@@ -2728,7 +3048,7 @@ void UpdateExtractButtonLabel() {
                         Close();
                     }
                     else {
-                        lblMsg->SetLabel(Tr("تعذر تحميل التحديث. تحقق من الاتصال بالإنترنت.", "Could not download the update. Check your internet connection."));
+                        lblMsg->SetLabel(signatureInvalid ? Tr("فشل التحقق من التوقيع الرقمي للتحديث. لم يتم تثبيت التحديث.", "Update digital signature verification failed. The update was not installed.") : Tr("تعذر تحميل التحديث. تحقق من الاتصال بالإنترنت.", "Could not download the update. Check your internet connection."));
                         panel->Layout();
                     }
                     });
@@ -2846,7 +3166,7 @@ void UpdateExtractButtonLabel() {
         // Version + Update Button Row
         wxBoxSizer* verRow = new wxBoxSizer(wxHORIZONTAL);
         wxStaticText* lblVer = new wxStaticText(panel, wxID_ANY,
-            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.7.1") : wxString("Version: 1.7.1"),
+            L.isRTL ? wxString::FromUTF8("\xD8\xA7\xD9\x84\xD8\xA5\xD8\xB5\xD8\xAF\xD8\xA7\xD8\xB1:\xE2\x80\x8F 1.8.0") : wxString("Version: 1.8.0"),
             wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER_VERTICAL);
         lblVer->SetForegroundColour(m_colTextWhite);
         wxFont verF = lblVer->GetFont();
@@ -3015,7 +3335,7 @@ void UpdateExtractButtonLabel() {
 
         wxBoxSizer* verifyRow = new wxBoxSizer(wxHORIZONTAL);
         m_txtHashVerify = CreateStyledInput(page, wxTE_LEFT);
-        m_txtHashVerify->SetHint(Tr("الصق البصمة الرسمية هنا للمطابقة (SHA-256 / MD5 / CRC32)...",
+        m_txtHashVerify->SetHint(Tr("الصق البصمة للمطابقة (SHA-256 / MD5 / CRC32)...\xE2\x80\x8F",
             "Paste expected hash here to verify (SHA-256 / MD5 / CRC32)..."));
         m_lblHashMatch = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxSize(175, -1), wxALIGN_CENTER_HORIZONTAL);
         wxFont matchFont = m_lblHashMatch->GetFont();
@@ -3115,8 +3435,12 @@ void UpdateExtractButtonLabel() {
             SendMessageW((HWND)m_txtExtPass->GetHWND(), EM_SETCUEBANNER, TRUE, (LPARAM)L.extPass.wc_str());
         }
 #endif
+        if (m_btnArcInfo) {
+            m_btnArcInfo->SetToolTip(Tr("معلومات الأرشيف", "Archive Information"));
+        }
         if (m_txtPreviewSearch) {
-            const wxString searchHint = Tr("بحث في محتويات الأرشيف...", "Search archive contents...");
+            m_txtPreviewSearch->SetLayoutDirection(m_langs[m_langIdx].isRTL ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+            const wxString searchHint = Tr("بحث في الأرشيف...\xE2\x80\x8F", "Search archive...");
             m_txtPreviewSearch->SetHint(searchHint);
 #ifdef _WIN32
             if (m_txtPreviewSearch->GetHWND()) {
@@ -3124,11 +3448,12 @@ void UpdateExtractButtonLabel() {
             }
 #endif
         }
+
         m_btnStartExt->SetLabel(L.btnStartExt);
         m_btnTestArc->SetLabel(L.btnTest);
-        if (m_btnAddArc) m_btnAddArc->SetLabel(Tr("إضافة...", "Add..."));
-        if (m_btnConvertArc) m_btnConvertArc->SetLabel(Tr("تحويل...", "Convert..."));
-        if (m_btnRecoverPass) m_btnRecoverPass->SetLabel(Tr("استعادة...", "Recover..."));
+        if (m_btnAddArc) m_btnAddArc->SetLabel(Tr("إضافة...\xE2\x80\x8F", "Add..."));
+        if (m_btnConvertArc) m_btnConvertArc->SetLabel(Tr("تحويل...\xE2\x80\x8F", "Convert..."));
+        if (m_btnRecoverPass) m_btnRecoverPass->SetLabel(Tr("استعادة...\xE2\x80\x8F", "Recover..."));
         m_lblCmpTitle->SetLabel(L.cmpTitle);
         m_lblCmpSrc->SetLabel(L.cmpSrc);
         m_btnCmpSrc->SetLabel(Tr("ملف", "File"));
@@ -3144,21 +3469,25 @@ void UpdateExtractButtonLabel() {
             SetStatusMessage("", false);
         }
 
+        if (m_lblEncryptNames) {
+            m_lblEncryptNames->SetLabel(Tr("تشفير أسماء الملفات (إخفاء محتويات الأرشيف تماماً)", "Encrypt file names (hide archive file list)"));
+        }
         if (m_lblSetTheme) m_lblSetTheme->SetLabel(L.setTheme);
         if (m_btnTheme) {
             m_btnTheme->SetLabel(m_isDarkTheme ? L.themeDark : L.themeLight);
             m_btnTheme->SetBitmap(GrayIcon(m_isDarkTheme ? "moon" : "sun"));
         }
+
         if (m_btnContextMenu) m_btnContextMenu->SetLabel(L.setCtxMenu);
         if (m_lblSplitMB) m_lblSplitMB->SetLabel(L.splitMB);
-        if (m_lblHashTitle) m_lblHashTitle->SetLabel(Tr("أداة البصمة الرقمية (SHA-256 / MD5 / CRC32):", "File checksum tool (SHA-256 / MD5 / CRC32):"));
+        if (m_lblHashTitle) { m_lblHashTitle->SetLayoutDirection(m_langs[m_langIdx].isRTL ? wxLayout_RightToLeft : wxLayout_LeftToRight); m_lblHashTitle->SetLabel(Tr("\xE2\x80\x8Fأداة البصمة الرقمية: \xE2\x80\x8E(SHA-256 / MD5 / CRC32)\xE2\x80\x8F", "File checksum tool (SHA-256 / MD5 / CRC32):")); }
         if (m_btnCalcHash) m_btnCalcHash->SetLabel(Tr("فحص البصمات", "Verify Hashes"));
         if (m_btnAbout) m_btnAbout->SetLabel(L.btnAbout);
         if (m_btnGenPass) m_btnGenPass->SetLabel(L.btnGen);
         if (m_chkOpenAfterExt) m_chkOpenAfterExt->SetLabel(L.chkOpenAfter);
         if (m_lblDeleteAfter) m_lblDeleteAfter->SetLabel(L.chkDeleteAfter);
         if (m_chkEcoMode) {
-            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (Eco Mode)", "Eco Mode (Low CPU / RAM)"));
+            m_chkEcoMode->SetLabel(Tr("الوضع الهادئ (توفير الطاقة)", "Eco Mode (Low CPU / RAM)"));
             m_chkEcoMode->SetToolTip(Tr("يقلل استهلاك المعالج والذاكرة ليعمل البرنامج بصمت في الخلفية",
                 "Reduces CPU and RAM usage so your device stays fast and quiet"));
         }
@@ -3167,8 +3496,8 @@ void UpdateExtractButtonLabel() {
             m_lblRecovery->SetToolTip(Tr("ينشئ سجل حماية (Parity 5% + درع USB مدمج) لإصلاح الأرشيف عند تلف القطاعات",
                 "Creates a 5% parity recovery record + embedded USB Shield to repair damaged archives"));
         }
-        if (m_txtHashVerify) {
-            const wxString verifyHint = Tr("الصق البصمة الرسمية هنا للمطابقة (SHA-256 / MD5 / CRC32)...",
+        if (m_txtHashVerify) { m_txtHashVerify->SetLayoutDirection(m_langs[m_langIdx].isRTL ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+            const wxString verifyHint = Tr("الصق البصمة للمطابقة (SHA-256 / MD5 / CRC32)...\xE2\x80\x8F",
                 "Paste expected hash here to verify (SHA-256 / MD5 / CRC32)...");
             m_txtHashVerify->SetHint(verifyHint);
 #ifdef _WIN32
@@ -3217,22 +3546,12 @@ void UpdateExtractButtonLabel() {
             m_topBar->SetLayoutDirection(wxLayout_LeftToRight);
             if (wxSizer* topSizer = m_topBar->GetSizer()) {
                 topSizer->Clear(false);
-                if (L.isRTL) {
-                    topSizer->AddStretchSpacer(1);
-                    topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
-                    topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
-                    topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
-                    topSizer->AddStretchSpacer(1);
-                    topSizer->AddSpacer(135);
-                }
-                else {
-                    topSizer->AddSpacer(135);
-                    topSizer->AddStretchSpacer(1);
-                    topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
-                    topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
-                    topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
-                    topSizer->AddStretchSpacer(1);
-                }
+                topSizer->AddSpacer(148);
+                topSizer->AddStretchSpacer(1);
+                topSizer->Add(m_btnTabExtract, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                topSizer->Add(m_btnTabCompress, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                topSizer->Add(m_btnTabSettings, 0, wxALIGN_CENTER_VERTICAL | wxALL, 4);
+                topSizer->AddStretchSpacer(1);
                 m_topBar->Layout();
             }
             m_topBar->Refresh();
@@ -3532,10 +3851,62 @@ void UpdateExtractButtonLabel() {
         if (!m_lblFilesCount) return;
         if (m_allEntries.empty()) {
             m_lblFilesCount->SetLabel("");
+            if (m_btnArcInfo) m_btnArcInfo->Hide();
             return;
         }
-        m_lblFilesCount->SetLabel(wxString::Format("files %llu", static_cast<unsigned long long>(m_visibleEntryIndices.size())));
+
+        size_t fileCnt = 0;
+        size_t dirCnt = 0;
+        uint64_t totalRawBytes = 0;
+
+        for (size_t idx : m_visibleEntryIndices) {
+            if (idx >= m_allEntries.size()) continue;
+            const auto& e = m_allEntries[idx];
+            if (e.directory) {
+                ++dirCnt;
+            }
+            else {
+                ++fileCnt;
+                totalRawBytes += e.bytes;
+            }
+        }
+
+        const wxString arcPath = m_txtExtFile ? m_txtExtFile->GetValue().Trim() : wxString();
+        uint64_t packedBytes = 0;
+        if (!arcPath.IsEmpty() && wxFileExists(arcPath)) {
+            wxULongLong sz = wxFileName::GetSize(arcPath);
+            if (sz != wxInvalidSize) packedBytes = sz.GetValue();
+        }
+
+        const bool isRTL = m_langs[m_langIdx].isRTL;
+        const wxString rlm = isRTL ? wxString(L"") : wxString("");
+        const wxString lre = isRTL ? wxString(L"\u202A") : wxString("");
+        const wxString pdf = isRTL ? wxString(L"\u202C") : wxString("");
+
+        wxString summary = rlm + wxString::Format(
+            Tr("%zu ملف | %zu مجلد", "%zu files | %zu folders"),
+            fileCnt, dirCnt);
+
+        if (totalRawBytes > 0) {
+            summary += rlm + " | " + Tr("الأصلي: ", "Original: ") + lre + FormatBytes(totalRawBytes) + pdf;
+            if (packedBytes > 0 && m_currentArcFolder.IsEmpty() && (!m_txtPreviewSearch || m_txtPreviewSearch->GetValue().IsEmpty())) {
+                summary += rlm + " | " + Tr("المضغوط: ", "Packed: ") + lre + FormatBytes(packedBytes) + pdf;
+                if (totalRawBytes > packedBytes) {
+                    const int savedPct = static_cast<int>(((totalRawBytes - packedBytes) * 100ULL) / totalRawBytes);
+                    if (savedPct > 0) {
+                        summary += rlm + wxString::Format(Tr(" (توفير %d%%)", " (Saved %d%%)"), savedPct);
+                    }
+                }
+            }
+        }
+
+        m_lblFilesCount->SetLayoutDirection(isRTL ? wxLayout_RightToLeft : wxLayout_LeftToRight);
+        m_lblFilesCount->SetLabel(summary);
+        if (m_btnArcInfo) m_btnArcInfo->Show();
+        if (m_lblFilesCount->GetParent()) m_lblFilesCount->GetParent()->Layout();
     }
+
+
 
     void FilterArchiveEntries() {
         if (!m_archivePreview) return;
@@ -4594,8 +4965,8 @@ void UpdateExtractButtonLabel() {
         SetBusyUi(true);
         SetTaskbarProgress(0, true);
         const bool isBatchJob = (!m_batchExtractQueue.IsEmpty() || !m_activeJob.jobId.IsEmpty());
-        if (!m_liveDialog) {
-            ShowLiveOperationDialog(wxString(basePrefix).Trim(), isBatchJob);
+        if (isBatchJob && !m_liveDialog) {
+            ShowLiveOperationDialog(wxString(basePrefix).Trim(), true);
         }
 
         // Hide redundant bottom progress bar & buttons while LiveOperationDialog is active
@@ -5957,7 +6328,7 @@ void UpdateExtractButtonLabel() {
 
         if (!pass.IsEmpty()) {
             args += " " + QuoteArg("-p" + pass);
-            if (fmtIdx == 0 || fmtIdx == 1 || fmtIdx == 10) args += " -mhe=on";
+            if ((fmtIdx == 0 || fmtIdx == 1 || fmtIdx == 9 || fmtIdx == 10) && (!m_chkEncryptNames || m_chkEncryptNames->GetValue())) args += " -mhe=on";
             else if (fmtIdx == 2 || fmtIdx == 3) args += " -mem=AES256";
         }
         if (isSplit) {
@@ -6028,7 +6399,8 @@ void UpdateExtractButtonLabel() {
                 });
             }).detach();
         WipeMemoryString(pass);
-    }
+}
+
 
     void OnThemeChange(wxCommandEvent&) {
         m_isDarkTheme = !m_isDarkTheme;
@@ -6168,8 +6540,10 @@ void UpdateExtractButtonLabel() {
             }
         }
 
-        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-        EnsureDefaultAssociations();
+        if (enable)
+            EnsureDefaultAssociations();
+        if (success)
+            m_ctxMenuEnabled = enable;
         UpdateContextButtonStyle();
 
         if (success) {
@@ -7048,9 +7422,9 @@ void UpdateExtractButtonLabel() {
         if (wxTheApp->argc <= 1) return;
         const wxString arg1 = wxTheApp->argv.GetArguments().Item(1);
 
-        if ((arg1 == "--open" || arg1 == "--compress") && wxTheApp->argc > 2) {
+        if ((arg1 == "--open" || arg1 == "--compress" || arg1 == "--encrypt" || arg1 == "--extract-dialog") && wxTheApp->argc > 2) {
             const wxString target = wxTheApp->argv.GetArguments().Item(2);
-            if (arg1 == "--open") {
+            if (arg1 == "--open" || arg1 == "--extract-dialog") {
                 if (!wxFileExists(target)) {
                     wxMessageBox(Tr("ملف الأرشيف الذي تم تمريره إلى Arkiv غير موجود.", "The archive passed to Arkiv does not exist."),
                         "Arkiv", wxICON_ERROR, this);
@@ -7058,12 +7432,41 @@ void UpdateExtractButtonLabel() {
                 }
                 SwitchTab(0);
                 SetExtractSource(target, true);
+                ForceRepaintInputs();
+                if (arg1 == "--extract-dialog") {
+                    CallAfter([this]() {
+                        wxCommandEvent dummy;
+                        OnBrowseOutDir(dummy);
+                        });
+                }
             }
             else {
                 SwitchTab(1);
-                SetCompressSource(target);
+                if (wxTheApp->argc > 3) {
+                    wxArrayString allTargets;
+                    for (size_t i = 2; i < wxTheApp->argc; ++i) {
+                        allTargets.Add(wxTheApp->argv.GetArguments().Item(i));
+                    }
+                    SetCompressSources(allTargets);
+                }
+                else {
+                    SetCompressSource(target);
+                }
+                if (arg1 == "--encrypt") {
+                    if (m_choiceFormat) {
+                        m_choiceFormat->SetSelection(0);
+                        wxCommandEvent chEvt(wxEVT_CHOICE, m_choiceFormat->GetId());
+                        m_choiceFormat->GetEventHandler()->ProcessEvent(chEvt);
+                    }
+                    if (m_txtCmpPass) {
+                        wxCommandEvent txtEvt(wxEVT_TEXT, m_txtCmpPass->GetId());
+                        m_txtCmpPass->GetEventHandler()->ProcessEvent(txtEvt);
+                        m_txtCmpPass->SetFocus();
+                    }
+                    SetStatusMessage(Tr("أدخل كلمة المرور لتفعيل التشفير وإخفاء أسماء الملفات...", "Enter a password to enable encryption and hide file names..."), false);
+                }
+                ForceRepaintInputs();
             }
-            ForceRepaintInputs();
             return;
         }
         if (wxFileExists(arg1) || wxDirExists(arg1)) {
@@ -7072,7 +7475,6 @@ void UpdateExtractButtonLabel() {
             ForceRepaintInputs();
         }
     }
-
 
 
     void OnClose(wxCloseEvent& event) {
@@ -7099,3 +7501,15 @@ void UpdateExtractButtonLabel() {
 };
 
 wxFrame* CreateArkivMainFrame() { return new ArkivFrame(); }
+
+
+
+
+
+
+
+
+
+
+
+

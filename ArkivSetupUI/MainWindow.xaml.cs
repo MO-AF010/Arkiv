@@ -3,6 +3,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -102,6 +106,7 @@ namespace ArkivSetupUI
             TxtStatus.Visibility = Visibility.Visible;
 
             string? tempSetup = null;
+            string? tempDir = null;
             try
             {
                 using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Arkiv"))
@@ -116,27 +121,79 @@ namespace ArkivSetupUI
                 if (res == null)
                     throw new FileNotFoundException("Embedded installer resource (ArkivSetupCore.exe) was not found.");
 
-                tempSetup = Path.Combine(Path.GetTempPath(), $"ArkivSetupCore_{Guid.NewGuid():N}.exe");
-                await using (var fs = File.Create(tempSetup))
-                    await res.CopyToAsync(fs);
+                // Extract into an administrator-only directory instead of the shared per-user temp folder.
+                string protectedRoot = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ArkivSetup");
+                Directory.CreateDirectory(protectedRoot);
+                tempDir = Path.Combine(protectedRoot, Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tempDir);
+                RestrictDirectoryToAdmins(tempDir);
+                tempSetup = Path.Combine(tempDir, "ArkivSetupCore.exe");
+
+                string expectedHash;
+                await using (var fs = new FileStream(tempSetup, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                using (var sha = SHA256.Create())
+                {
+                    byte[] buffer = new byte[81920];
+                    int read;
+                    while ((read = await res.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
+                    {
+                        await fs.WriteAsync(buffer.AsMemory(0, read));
+                        sha.TransformBlock(buffer, 0, read, null, 0);
+                    }
+                    sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+                    expectedHash = Convert.ToHexString(sha.Hash ?? Array.Empty<byte>());
+                }
+
+                string actualHash;
+                using (var verify = new FileStream(tempSetup, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var sha = SHA256.Create())
+                {
+                    actualHash = Convert.ToHexString(await sha.ComputeHashAsync(verify));
+                }
+                if (!CryptographicOperations.FixedTimeEquals(
+                        Convert.FromHexString(expectedHash), Convert.FromHexString(actualHash)))
+                {
+                    throw new InvalidDataException("Installer integrity verification failed.");
+                }
 
                 string tasksArg = setDefaultApp
-                    ? "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
-                    : "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=\"!assoc\"";
+                    ? "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=\"contextmenu,assoc\""
+                    : "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=\"contextmenu\"";
 
-                int exitCode = await Task.Run(() =>
+                int exitCode;
+                // Keep the verified file open read-only (denying write/delete) while it runs.
+                await using (var lockFs = new FileStream(tempSetup, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    var psi = new ProcessStartInfo(tempSetup, tasksArg)
+                    exitCode = await Task.Run(() =>
                     {
-                        UseShellExecute = true
-                    };
-                    using var proc = Process.Start(psi);
-                    proc?.WaitForExit();
-                    return proc?.ExitCode ?? 0;
-                });
+                        var psi = new ProcessStartInfo(tempSetup, tasksArg)
+                        {
+                            UseShellExecute = false
+                        };
+                        using var proc = Process.Start(psi)
+                            ?? throw new InvalidOperationException("Failed to start the installer process.");
+                        proc.WaitForExit();
+                        return proc.ExitCode;
+                    });
+                }
 
                 if (exitCode != 0)
                     throw new InvalidOperationException($"Setup exited with code: {exitCode}");
+
+                if (setDefaultApp)
+                {
+                    // Associations were registered silently by the installer;
+                    // just refresh the shell icon cache without opening Settings.
+                    try
+                    {
+                        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, IntPtr.Zero, IntPtr.Zero);
+                    }
+                    catch
+                    {
+                        // Shell notification is best-effort.
+                    }
+                }
 
                 if (launchAfterInstall)
                 {
@@ -161,11 +218,40 @@ namespace ArkivSetupUI
             }
             finally
             {
-                if (!string.IsNullOrWhiteSpace(tempSetup))
+                if (!string.IsNullOrWhiteSpace(tempDir))
+                {
+                    try { Directory.Delete(tempDir, true); } catch { }
+                }
+                else if (!string.IsNullOrWhiteSpace(tempSetup))
                 {
                     try { File.Delete(tempSetup); } catch { }
                 }
             }
+        }
+
+        private const int SHCNE_ASSOCCHANGED = 0x08000000;
+        private const int SHCNF_IDLIST = 0x0000;
+        private const int SHCNF_FLUSH = 0x1000;
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+        private static void RestrictDirectoryToAdmins(string path)
+        {
+            var dir = new DirectoryInfo(path);
+            var security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+
+            var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+
+            security.AddAccessRule(new FileSystemAccessRule(
+                admins, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(
+                system, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+
+            dir.SetAccessControl(security);
         }
     }
 }

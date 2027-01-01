@@ -5,10 +5,19 @@
 #endif
 #include "Arkiv.h"
 #include "ArkivQuickJob.h"
+#include "EngineUpdater.h"
 class ArkivApp : public wxApp {
 public:
     virtual bool OnInit() override {
 #ifdef _WIN32
+        {
+            const wxArrayString args = argv.GetArguments();
+            if (args.GetCount() >= 3 && args.Item(1) == "--apply-engine-update") {
+                wxString err;
+                const bool ok = ArkivCore::EngineUpdater::ApplyVerifiedEngineFiles(args.Item(2), err);
+                ExitProcess(ok ? 0u : 1u);
+            }
+        }
         if (HMODULE hU = GetModuleHandleW(L"user32.dll")) { typedef BOOL(WINAPI* Fn)(DPI_AWARENESS_CONTEXT); if (auto fn = (Fn)GetProcAddress(hU, "SetProcessDpiAwarenessContext")) fn((DPI_AWARENESS_CONTEXT)-4); }
 #endif
         wxInitAllImageHandlers();

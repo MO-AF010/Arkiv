@@ -11,6 +11,7 @@
 #include <string>
 #include <thread>
 #include "ArkivTheme.h"
+#include "ArkivControls.h"
 #include "ArkivDialogs.h"
 #include "ArkivFormats.h"
 
@@ -23,9 +24,125 @@ bool LooksLikePasswordError(const wxString& text);
 wxString CleanOutputTail(const std::string& raw, size_t maxChars = 1500);
 SevenZipResult RunSevenZipCapture(const wxString& appDir, const wxString& args, const std::function<void(int)>& onPercent, size_t maxOutput = 32768);
 
+class ArkivQuickPasswordDialog : public wxDialog {
+public:
+    ArkivQuickPasswordDialog(wxWindow* parent, const wxString& msg, bool arabic)
+        : wxDialog(parent, wxID_ANY, "Arkiv", wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE) {
+        if (arabic) SetLayoutDirection(wxLayout_RightToLeft);
+
+        wxConfig qCfg("Arkiv");
+        const bool qDark = qCfg.ReadBool("DarkTheme", true);
+        const auto pal = arkiv::ThemePalette::Create(qDark);
+
+        wxIcon appIcon;
+        if (parent) appIcon = static_cast<wxTopLevelWindow*>(parent)->GetIcon();
+        arkiv::ApplyWindowTheme(this, pal.bgDark, qDark, appIcon);
+
+        const wxColour colInput = qDark ? wxColour(22, 27, 34) : wxColour(255, 255, 255);
+        const wxColour colBtn = qDark ? wxColour(48, 54, 61) : wxColour(225, 228, 232);
+        const wxColour colBlue(37, 99, 235);
+
+        SetBackgroundColour(pal.bgDark);
+        SetForegroundColour(pal.textWhite);
+
+        auto* root = new wxBoxSizer(wxVERTICAL);
+
+        auto* lbl = new wxStaticText(this, wxID_ANY, msg);
+        lbl->SetForegroundColour(pal.textWhite);
+        wxFont f = lbl->GetFont();
+        f.SetPointSize(10);
+        lbl->SetFont(f);
+        root->Add(lbl, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 18);
+
+        auto* inputRow = new wxBoxSizer(wxHORIZONTAL);
+
+        m_txtPass = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxSize(240, 30), wxTE_PASSWORD | wxTE_PROCESS_ENTER);
+        m_txtPass->SetBackgroundColour(colInput);
+        m_txtPass->SetForegroundColour(pal.textWhite);
+
+        m_txtVisible = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxSize(240, 30), wxTE_PROCESS_ENTER);
+        m_txtVisible->SetBackgroundColour(colInput);
+        m_txtVisible->SetForegroundColour(pal.textWhite);
+        m_txtVisible->Hide();
+
+        auto* btnEye = new wxButton(this, wxID_ANY, L"\U0001F441", wxDefaultPosition, wxSize(36, 30), wxBORDER_NONE);
+        btnEye->SetBackgroundColour(colBtn);
+        btnEye->SetForegroundColour(pal.textWhite);
+        btnEye->SetToolTip(arabic ? wxString(L"\u0625\u0638\u0647\u0627\u0631 / \u0625\u062E\u0641\u0627\u0621 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631") : wxString("Show / Hide password"));
+
+        inputRow->Add(m_txtPass, 1, wxALIGN_CENTER_VERTICAL);
+        inputRow->Add(m_txtVisible, 1, wxALIGN_CENTER_VERTICAL);
+        inputRow->AddSpacer(6);
+        inputRow->Add(btnEye, 0, wxALIGN_CENTER_VERTICAL);
+        root->Add(inputRow, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 14);
+
+        auto* btnRow = new wxBoxSizer(wxHORIZONTAL);
+        btnRow->AddStretchSpacer();
+
+        auto* btnOk = new wxButton(this, wxID_OK, arabic ? wxString(L"\u0645\u0648\u0627\u0641\u0642") : wxString("OK"), wxDefaultPosition, wxSize(90, 30), wxBORDER_NONE);
+        btnOk->SetBackgroundColour(colBlue);
+        btnOk->SetForegroundColour(*wxWHITE);
+
+        auto* btnCancel = new wxButton(this, wxID_CANCEL, arabic ? wxString(L"\u0625\u0644\u063A\u0627\u0621") : wxString("Cancel"), wxDefaultPosition, wxSize(90, 30), wxBORDER_NONE);
+        btnCancel->SetBackgroundColour(colBtn);
+        btnCancel->SetForegroundColour(pal.textWhite);
+
+        btnRow->Add(btnOk, 0, wxALIGN_CENTER_VERTICAL);
+        btnRow->AddSpacer(8);
+        btnRow->Add(btnCancel, 0, wxALIGN_CENTER_VERTICAL);
+        root->Add(btnRow, 0, wxEXPAND | wxALL, 18);
+
+        btnEye->Bind(wxEVT_BUTTON, [this, inputRow](wxCommandEvent&) {
+            m_revealed = !m_revealed;
+            if (m_revealed) {
+                m_txtVisible->SetValue(m_txtPass->GetValue());
+                m_txtPass->Hide();
+                m_txtVisible->Show();
+                m_txtVisible->SetFocus();
+                m_txtVisible->SetInsertionPointEnd();
+            }
+            else {
+                m_txtPass->SetValue(m_txtVisible->GetValue());
+                m_txtVisible->Hide();
+                m_txtPass->Show();
+                m_txtPass->SetFocus();
+                m_txtPass->SetInsertionPointEnd();
+            }
+            inputRow->Layout();
+            });
+
+        auto onConfirm = [this]() { EndModal(wxID_OK); };
+        m_txtPass->Bind(wxEVT_TEXT_ENTER, [onConfirm](wxCommandEvent&) { onConfirm(); });
+        m_txtVisible->Bind(wxEVT_TEXT_ENTER, [onConfirm](wxCommandEvent&) { onConfirm(); });
+        btnOk->Bind(wxEVT_BUTTON, [onConfirm](wxCommandEvent&) { onConfirm(); });
+        btnCancel->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { EndModal(wxID_CANCEL); });
+
+        Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& e) {
+            if (e.GetKeyCode() == WXK_ESCAPE) { EndModal(wxID_CANCEL); return; }
+            e.Skip();
+            });
+
+        SetSizerAndFit(root);
+        CentreOnParent();
+        m_txtPass->SetFocus();
+    }
+
+    wxString GetValue() const {
+        return m_revealed ? m_txtVisible->GetValue() : m_txtPass->GetValue();
+    }
+
+private:
+    wxTextCtrl* m_txtPass = nullptr;
+    wxTextCtrl* m_txtVisible = nullptr;
+    bool m_revealed = false;
+};
+
+
+
 class ArkivQuickJobFrame : public wxFrame {
 public:
     enum class Kind { ExtractHere, ExtractTo, QuickCompress7z, QuickCompressZip };
+
 
     // فحص ما إذا كان الملف جزءاً ثانوياً من أرشيف مقسم والجزء الأول موجود بجانبه
     static bool IsSecondarySplitVolume(const wxString& filePath) {

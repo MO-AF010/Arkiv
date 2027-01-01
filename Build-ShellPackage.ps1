@@ -1,9 +1,9 @@
-# Run once on the DEVELOPER machine (not on end users' machines), before compiling Arkiv.iss.
+﻿# Run once on the DEVELOPER machine (not on end users' machines), before compiling Arkiv.iss.
 # Requires the Windows 10/11 SDK (makeappx.exe + signtool.exe) and a Release build of the project.
 #
 # Reads:
 #   AppxManifest.xml                          (project root; Identity Publisher="CN=Arkiva")
-#   Assets\png\arkiv-256.png & arkiv-48.png   (logos referenced by the manifest)
+#   Assets\linux\hicolor\256x256\apps\arkiv.png & arkiv-48.png   (logos referenced by the manifest)
 #   <BuildDir>\ArkivShell.dll                 (built by the ArkivShell CMake target)
 # Produces (same layout the old Arkiva scripts used):
 #   Arkiv.ShellExtension\package\             (manifest + Assets, packed into the msix)
@@ -22,7 +22,11 @@ $msix     = Join-Path $ext 'Arkiv.Shell.msix'
 $cer      = Join-Path $ext 'Arkiva.cer'
 $pfx      = Join-Path $ext 'Arkiva.pfx'
 $subject  = 'CN=Arkiva'                       # must equal Publisher in AppxManifest.xml
-$pfxPlain = 'ChangeMe-Arkiva-2026'
+$rng      = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$pwdBytes = New-Object byte[] 32
+$rng.GetBytes($pwdBytes)
+$rng.Dispose()
+$pfxPlain = [BitConverter]::ToString($pwdBytes).Replace('-', '')
 $pfxPass  = ConvertTo-SecureString $pfxPlain -AsPlainText -Force
 
 function Find-SdkTool($name) {
@@ -37,10 +41,11 @@ function Find-SdkTool($name) {
 $dll = Join-Path $BuildDir 'ArkivShell.dll'
 if (-not (Test-Path $dll)) { throw "Missing $dll. Build the Release preset first (ARKIV_BUILD_SHELL_EXTENSION=ON)." }
 $pkgPngDir = Join-Path $pkgDir 'Assets\png'
+if (Test-Path $pkgDir) { Remove-Item $pkgDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $pkgPngDir | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'AppxManifest.xml') $pkgDir -Force
-Copy-Item (Join-Path $PSScriptRoot 'Assets\png\arkiv-256.png') $pkgPngDir -Force
-Copy-Item (Join-Path $PSScriptRoot 'Assets\png\arkiv-48.png')  $pkgPngDir -Force
+Copy-Item (Join-Path $PSScriptRoot 'Assets\linux\hicolor\256x256\apps\arkiv.png') (Join-Path $pkgPngDir 'arkiv-256.png') -Force
+Copy-Item (Join-Path $PSScriptRoot 'Assets\linux\hicolor\48x48\apps\arkiv.png')  (Join-Path $pkgPngDir 'arkiv-48.png') -Force
 Copy-Item $dll (Join-Path $ext 'ArkivShell.dll') -Force
 
 # 1) Certificate (created once, then reused)
@@ -64,4 +69,7 @@ if ($LASTEXITCODE) { throw 'makeappx failed' }
 if ($LASTEXITCODE) { throw 'signtool failed' }
 
 Write-Host "Done: $msix" -ForegroundColor Green
+
+
+
 
