@@ -1222,6 +1222,7 @@ private:
             }
         }
     }
+#endif
 
     static void EnsureDefaultAssociations() {
         const wxString exe = wxStandardPaths::Get().GetExecutablePath();
