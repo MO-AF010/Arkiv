@@ -1,5 +1,5 @@
-<div align="center" dir="rtl">
-  <img src="Assets/png/arkiv-256.png" alt="شعار Arkiv" width="110" height="110" />
+﻿<div align="center" dir="rtl">
+  <img src="Assets/linux/hicolor/256x256/apps/arkiv.png" alt="شعار Arkiv" width="110" height="110" />
   <h1>برنامج Arkiv</h1>
   <p><strong>مدير أرشيفات فائق السرعة ومتعدد المنصات بلغة C++17 الأصلية مع كتابة ذرّية ودرع حماية متعدد الطبقات</strong></p>
   <p><kbd>الإصدار v1.8.0</kbd> &nbsp; <kbd>C++17</kbd> &nbsp; <kbd>Windows · Linux · macOS</kbd> &nbsp; <kbd>14 لغة · دعم عربي RTL</kbd> &nbsp; <kbd>بدون إعلانات</kbd></p>

@@ -32,7 +32,7 @@
         body {
             background: radial-gradient(ellipse 80% 50% at 50% -10%,rgba(59,130,246,.24),transparent),var(--bg);
             color: var(--text);
-            line-height: 1.7.1
+            line-height: 1.7
         }
 
         .container {
@@ -293,7 +293,7 @@
         }
 
             .sh h2 {
-                font-size: clamp(1.7.1rem,3vw,2.2rem);
+                font-size: clamp(1.7rem,3vw,2.2rem);
                 font-weight: 800;
                 margin-bottom: 8px
             }
@@ -422,16 +422,16 @@
 
     <main class="container">
         <section class="hero">
-            <div class="pill"><span class="dot"></span><span id="pill">v1.7.1 Official • Native C++17 • Zero Ads</span></div>
+            <div class="pill"><span class="dot"></span><span id="pill">v1.8.0 Official • Native C++17 • Zero Ads</span></div>
             <h1 id="title">The Modern, Crash-Safe Archive Manager</h1>
             <p class="sub" id="sub">Built from the ground up in native C++17 and powered by 7-Zip-zstd. Experience instant startup, atomic file integrity, multi-layer exploit protection, and native Arabic RTL across Windows, Linux, and macOS.</p>
             <div class="cta"><a class="btn-p" id="heroBtn" href="https://github.com">Download for Windows (x64)</a><a class="btn-g" style="padding:13px 22px" href="#downloads" id="secBtn">Linux &amp; macOS Packages</a></div>
 
             <div class="win">
-                <div class="wbar"><span id="winTitle">Arkiv v1.7.1 — Workspace_Backup.7z</span><span style="color:#34d399">● Ready</span></div>
+                <div class="wbar"><span id="winTitle">Arkiv v1.8.0 — Workspace_Backup.7z</span><span style="color:#34d399">● Ready</span></div>
                 <div class="wtabs"><div class="wtab on" id="t1">Extract</div><div class="wtab" id="t2">Compress</div><div class="wtab" id="t3">Preview</div><div class="wtab" id="t4">Hash Verifier</div><div class="wtab" id="t5">Settings</div></div>
                 <div class="wbody">
-                    <div class="wtop"><span id="winArchive">Archive: Release_Bundle_v1.7.1.7z (Zstd Ultra • 142.8 MB)</span><span class="stag" id="shield">ArkivGuard: Verified Safe (MotW + Zip-Slip Clean)</span></div>
+                    <div class="wtop"><span id="winArchive">Archive: Release_Bundle_v1.8.0.7z (Zstd Ultra • 142.8 MB)</span><span class="stag" id="shield">ArkivGuard: Verified Safe (MotW + Zip-Slip Clean)</span></div>
                     <div class="frow h"><span>Name</span><span>Compressed</span><span>Integrity</span></div>
                     <div class="frow"><span>EngineCore/AdaptiveEngine.cpp</span><span>48.2 KB</span><span>SHA-256 OK</span></div>
                     <div class="frow"><span>Assets/Localization_14_Langs.pak</span><span>310.4 KB</span><span>SHA-256 OK</span></div>
@@ -476,7 +476,7 @@
 
         <section class="blk" id="downloads">
             <div class="sh">
-                <h2 id="dHead">Download Arkiv v1.7.1</h2>
+                <h2 id="dHead">Download Arkiv v1.8.0</h2>
                 <p id="dSub">Official SHA-256 verified packages for desktop operating systems.</p>
             </div>
             <div class="grid">
@@ -491,7 +491,7 @@
                 <div class="dlcard">
                     <div>
                         <div class="dlos">Linux (Debian / Ubuntu)</div>
-                        <h3 id="dlDebName">arkiv_1.7.1_amd64.deb</h3>
+                        <h3 id="dlDebName">arkiv_1.8.0_amd64.deb</h3>
                         <p id="dlDebMeta" style="font-size:.85rem;color:var(--muted)">System Package + Desktop Entry</p>
                     </div>
                     <a class="dlbtn" id="dlDebBtn" href="https://github.com">Download Package (.deb)</a>
@@ -499,7 +499,7 @@
                 <div class="dlcard">
                     <div>
                         <div class="dlos">Linux (Portable x64)</div>
-                        <h3 id="dlLinPortName">Arkiv-1.7.1-Linux-amd64-Portable.tar.gz</h3>
+                        <h3 id="dlLinPortName">Arkiv-1.8.0-Linux-amd64-Portable.tar.gz</h3>
                         <p id="dlLinPortMeta" style="font-size:.85rem;color:var(--muted)">Standalone Archive — No Install</p>
                     </div>
                     <a class="dlbtn" id="dlLinPortBtn" href="https://github.com">Download Portable (.tar.gz)</a>
@@ -507,7 +507,7 @@
                 <div class="dlcard">
                     <div>
                         <div class="dlos">macOS (Disk Image)</div>
-                        <h3 id="dlMacDmgName">Arkiv-1.7.1.dmg</h3>
+                        <h3 id="dlMacDmgName">Arkiv-1.8.0.dmg</h3>
                         <p id="dlMacDmgMeta" style="font-size:.85rem;color:var(--muted)">Drag-and-Drop macOS App Bundle</p>
                     </div>
                     <a class="dlbtn" id="dlMacDmgBtn" href="https://github.com">Download macOS (.dmg)</a>
@@ -515,7 +515,7 @@
                 <div class="dlcard">
                     <div>
                         <div class="dlos">macOS (Portable App)</div>
-                        <h3 id="dlMacZipName">Arkiv-1.7.1-macOS-Portable.zip</h3>
+                        <h3 id="dlMacZipName">Arkiv-1.8.0-macOS-Portable.zip</h3>
                         <p id="dlMacZipMeta" style="font-size:.85rem;color:var(--muted)">Standalone Arkiv.app Bundle</p>
                     </div>
                     <a class="dlbtn" id="dlMacZipBtn" href="https://github.com">Download Portable (.zip)</a>
@@ -542,7 +542,7 @@
 
     <script>
         let isAr = false;
-        let latestVer = "v1.7.1";
+        let latestVer = "v1.8.0";
 
         const getDict = (v) => ({
         en: {
