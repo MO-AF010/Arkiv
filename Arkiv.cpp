@@ -1149,6 +1149,7 @@ private:
         return 113; // أيقونة ARC العامة لباقي صيغ الأرشيف
     }
 
+    #ifdef _WIN32
     static bool WriteRegStringValue(wxRegKey::StdKey root, const wxString& key,
                                    const wxString& valueName, const wxString& value) {
         wxRegKey reg(root, key);
@@ -1223,7 +1224,6 @@ private:
     }
 
     static void EnsureDefaultAssociations() {
-#ifdef _WIN32
         const wxString exe = wxStandardPaths::Get().GetExecutablePath();
         // Current user first (always writable and takes precedence), then machine
         // registration if elevated. Failures on HKLM are ignored.
@@ -7501,6 +7501,7 @@ void UpdateExtractButtonLabel() {
 };
 
 wxFrame* CreateArkivMainFrame() { return new ArkivFrame(); }
+
 
 
 
