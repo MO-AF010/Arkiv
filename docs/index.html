@@ -425,7 +425,7 @@
             <div class="pill"><span class="dot"></span><span id="pill">v1.8.0 Official • Native C++17 • Zero Ads</span></div>
             <h1 id="title">The Modern, Crash-Safe Archive Manager</h1>
             <p class="sub" id="sub">Built from the ground up in native C++17 and powered by 7-Zip-zstd. Experience instant startup, atomic file integrity, multi-layer exploit protection, and native Arabic RTL across Windows, Linux, and macOS.</p>
-            <div class="cta"><a class="btn-p" id="heroBtn" href="https://github.com">Download for Windows (x64)</a><a class="btn-g" style="padding:13px 22px" href="#downloads" id="secBtn">Linux &amp; macOS Packages</a></div>
+            <div class="cta"><a class="btn-p" id="heroBtn" href="https://github.com/MO-AF010/Arkiv/releases/download/v1.8.0/ArkivSetup-1.8.0.exe">Download for Windows (x64)</a><a class="btn-g" style="padding:13px 22px" href="#downloads" id="secBtn">Linux &amp; macOS Packages</a></div>
 
             <div class="win">
                 <div class="wbar"><span id="winTitle">Arkiv v1.8.0 — Workspace_Backup.7z</span><span style="color:#34d399">● Ready</span></div>
@@ -486,7 +486,7 @@
                         <h3 id="dlWinName">ArkivSetup-1.8.0.exe</h3>
                         <p id="dlWinMeta" style="font-size:.85rem;color:var(--muted)">Official Installer + Windows 11 Menu</p>
                     </div>
-                    <a class="dlbtn" id="dlWinBtn" href="https://github.com">Download Installer (.exe)</a>
+                    <a class="dlbtn" id="dlWinBtn" href="https://github.com/MO-AF010/Arkiv/releases/download/v1.8.0/ArkivSetup-1.8.0.exe">Download Installer (.exe)</a>
                 </div>
                 <div class="dlcard">
                     <div>
@@ -494,7 +494,7 @@
                         <h3 id="dlDebName">arkiv_1.8.0_amd64.deb</h3>
                         <p id="dlDebMeta" style="font-size:.85rem;color:var(--muted)">System Package + Desktop Entry</p>
                     </div>
-                    <a class="dlbtn" id="dlDebBtn" href="https://github.com">Download Package (.deb)</a>
+                    <a class="dlbtn" id="dlDebBtn" href="https://github.com/MO-AF010/Arkiv/releases/download/v1.8.0/arkiv_1.8.0_amd64.deb">Download Package (.deb)</a>
                 </div>
                 <div class="dlcard">
                     <div>
@@ -502,7 +502,7 @@
                         <h3 id="dlLinPortName">Arkiv-1.8.0-Linux-amd64-Portable.tar.gz</h3>
                         <p id="dlLinPortMeta" style="font-size:.85rem;color:var(--muted)">Standalone Archive — No Install</p>
                     </div>
-                    <a class="dlbtn" id="dlLinPortBtn" href="https://github.com">Download Portable (.tar.gz)</a>
+                    <a class="dlbtn" id="dlLinPortBtn" href="https://github.com/MO-AF010/Arkiv/releases/download/v1.8.0/Arkiv-1.8.0-Linux-amd64-Portable.tar.gz">Download Portable (.tar.gz)</a>
                 </div>
                 <div class="dlcard">
                     <div>
@@ -510,7 +510,7 @@
                         <h3 id="dlMacDmgName">Arkiv-1.8.0.dmg</h3>
                         <p id="dlMacDmgMeta" style="font-size:.85rem;color:var(--muted)">Drag-and-Drop macOS App Bundle</p>
                     </div>
-                    <a class="dlbtn" id="dlMacDmgBtn" href="https://github.com">Download macOS (.dmg)</a>
+                    <a class="dlbtn" id="dlMacDmgBtn" href="https://github.com/MO-AF010/Arkiv/releases/download/v1.8.0/Arkiv-1.8.0.dmg">Download macOS (.dmg)</a>
                 </div>
                 <div class="dlcard">
                     <div>
@@ -518,7 +518,7 @@
                         <h3 id="dlMacZipName">Arkiv-1.8.0-macOS-Portable.zip</h3>
                         <p id="dlMacZipMeta" style="font-size:.85rem;color:var(--muted)">Standalone Arkiv.app Bundle</p>
                     </div>
-                    <a class="dlbtn" id="dlMacZipBtn" href="https://github.com">Download Portable (.zip)</a>
+                    <a class="dlbtn" id="dlMacZipBtn" href="https://github.com/MO-AF010/Arkiv/releases/download/v1.8.0/Arkiv-1.8.0-macOS-Portable.zip">Download Portable (.zip)</a>
                 </div>
                 <div class="dlcard">
                     <div>
@@ -526,16 +526,15 @@
                         <h3>GitHub Releases &amp; SHA-256</h3>
                         <p style="font-size:.85rem;color:var(--muted)">Attestations, release notes &amp; source code</p>
                     </div>
-                    <a class="dlbtn" id="dlAllBtn" href="https://github.com" target="_blank">View All Releases</a>
+                    <a class="dlbtn" id="dlAllBtn" href="https://github.com/MO-AF010/Arkiv/releases/latest" target="_blank">View All Releases</a>
                 </div>
             </div>
         </section>
     </main>
 
     <footer>
-        <div    <footer>
         <div class="container">
-            <p>Arkiv — Open-Source Cross-Platform Archive Manager • <a href="https://github.com" target="_blank">GitHub Repository</a> • <a href="https://github.com" target="_blank">Security Policy</a></p>
+            <p>Arkiv — Open-Source Cross-Platform Archive Manager • <a href="https://github.com/MO-AF010/Arkiv" target="_blank">GitHub Repository</a> • <a href="https://github.com/MO-AF010/Arkiv/blob/main/SECURITY.md" target="_blank">Security Policy</a></p>
         </div>
     </footer>
 
@@ -619,8 +618,10 @@
         if (winArchive) winArchive.textContent = `Archive: Release_Bundle_${latestVer}.7z (Zstd Ultra • 142.8 MB)`;
 
         const assets = data.assets || [];
+        const isValidDownloadUrl = (url) =>
+        typeof url === "string" && url.startsWith("https://github.com/MO-AF010/Arkiv/releases/download/");
         const bindAsset = (matcher, btnId, nameId, metaId, baseDesc) => {
-        const asset = assets.find(matcher);
+        const asset = assets.find(a => matcher(a) && isValidDownloadUrl(a.browser_download_url));
         if (!asset) return;
         const btn = document.getElementById(btnId);
         const nameEl = document.getElementById(nameId);
@@ -630,7 +631,7 @@
         if (metaEl && asset.size) metaEl.textContent = `${baseDesc} (${formatMB(asset.size)})`;
         };
 
-        const winExe = assets.find(a => a.name.endsWith(".exe"));
+        const winExe = assets.find(a => a.name.endsWith(".exe") && isValidDownloadUrl(a.browser_download_url));
         if (winExe) {
         document.getElementById("heroBtn").href = winExe.browser_download_url;
         }
@@ -642,7 +643,10 @@
         bindAsset(a => a.name.endsWith(".zip"), "dlMacZipBtn", "dlMacZipName", "dlMacZipMeta", "Standalone Arkiv.app Bundle");
 
         const allBtn = document.getElementById("dlAllBtn");
-        if (allBtn && data.html_url) allBtn.href = data.html_url;
+        if (allBtn && typeof data.html_url === "string" &&
+            data.html_url.startsWith("https://github.com/MO-AF010/Arkiv/releases/")) {
+        allBtn.href = data.html_url;
+        }
         } catch (err) {
         console.warn("GitHub API sync skipped:", err);
         }

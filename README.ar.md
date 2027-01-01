@@ -111,7 +111,7 @@ cmake --build --preset x64-release
 
 
 
-لبناء مثبّت ويندوز الكامل (`ArkivSetup.exe`):
+لبناء مثبّت ويندوز الكامل (`ArkivSetup-1.8.0.exe`):
 
 
 

@@ -108,7 +108,7 @@ cmake --build --preset x64-release
 
 
 
-To build the complete Windows installer (`ArkivSetup.exe`):
+To build the complete Windows installer (`ArkivSetup-1.8.0.exe`):
 
 
 
