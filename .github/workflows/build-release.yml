@@ -1,4 +1,4 @@
-name: Build Cross-Platform Releases
+﻿name: Build Cross-Platform Releases
 on:
   push:
     tags:
@@ -12,7 +12,7 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - name: Install Dependencies
         run: |
           sudo apt-get update
@@ -24,7 +24,7 @@ jobs:
           ./packaging/linux/build-linux.sh
       - name: Attach Linux Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
           draft: false
           files: |
@@ -36,7 +36,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - name: Install Dependencies
         run: HOMEBREW_NO_AUTO_UPDATE=1 brew install cmake wxwidgets zstd sevenzip
       - name: Build macOS Packages
@@ -46,9 +46,10 @@ jobs:
           ./packaging/macos/build-macos.sh
       - name: Attach macOS Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
           draft: false
           files: |
             installer/*.dmg
             installer/*macOS-Portable.zip
+
